@@ -3,9 +3,7 @@ import darjeelingEvents from '../content/darjeeling.json' with { type: 'json' };
 import destinations from '../content/destinations.json' with { type: 'json' };
 import goaEvents from '../content/goa.json' with { type: 'json' };
 import rescueEvents from '../content/rescue.json' with { type: 'json' };
-import { ref, update } from 'firebase/database';
-import { getFirebaseServices } from '../firebase/config.js';
-import { claimHost, setRoomStatus, writeState } from '../firebase/rooms.js';
+import { claimHost, setRoomStatus, writePlayerRoles, writeState } from '../firebase/rooms.js';
 import { getNextStep, pickNextChallenge } from '../game/events.js';
 import {
   applyEffects,
@@ -140,18 +138,7 @@ export async function lockDiscussionAndReveal(code, room) {
     rolePicks: room?.rolePicks ?? {},
   });
 
-  const { db } = getFirebaseServices();
-  /** @type {Record<string, any>} */
-  const playerUpdates = {};
-  for (const uid of playerIds) {
-    const roleMap = {};
-    for (const roleId of assigned[uid] ?? []) {
-      roleMap[roleId] = true;
-    }
-    playerUpdates[`rooms/${code}/players/${uid}/roles`] = roleMap;
-    playerUpdates[`rooms/${code}/players/${uid}/ready`] = false;
-  }
-  await update(ref(db), playerUpdates);
+  await writePlayerRoles(code, assigned);
 
   const startingBudget = getStartingBudget(destCard.budget, settings.budget ?? 'normal');
   const meters = createInitialMeters(destCard.budget, settings.budget ?? 'normal');

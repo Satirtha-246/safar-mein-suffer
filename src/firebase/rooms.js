@@ -307,6 +307,30 @@ export async function setRoomStatus(code, status) {
 }
 
 /**
+ * Save assigned role maps and reset ready flags for all players (host only).
+ * @param {string} code
+ * @param {Record<string, string[]>} assignedByUid
+ */
+export async function writePlayerRoles(code, assignedByUid) {
+  const { db } = getFirebaseServices();
+  const roomCode = normalizeRoomCode(code);
+  /** @type {Record<string, any>} */
+  const updates = {};
+
+  for (const [uid, roleIds] of Object.entries(assignedByUid)) {
+    /** @type {Record<string, boolean>} */
+    const roleMap = {};
+    for (const roleId of roleIds) {
+      roleMap[roleId] = true;
+    }
+    updates[`rooms/${roomCode}/players/${uid}/roles`] = roleMap;
+    updates[`rooms/${roomCode}/players/${uid}/ready`] = false;
+  }
+
+  await update(ref(db), updates);
+}
+
+/**
  * Attempt to claim host ownership if the previous host disconnected.
  * Uses a transaction so two players do not overwrite each other cleanly.
  * @param {string} code
