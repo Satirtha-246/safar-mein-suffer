@@ -49,12 +49,12 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Add role picking and Ready button to it
 - [x] Add text chat with a 200-character limit
 - [x] Write Goa content and shared events
-- [ ] Write the host engine
-- [ ] Add the turn timer
-- [ ] Add role powers
-- [ ] Add the rescue challenge
-- [ ] Handle player reconnect
-- [ ] Handle host takeover
+- [x] Write the host engine
+- [x] Add the turn timer
+- [x] Add role powers
+- [x] Add the rescue challenge
+- [x] Handle player reconnect
+- [x] Handle host takeover
 - [ ] Add and test database rules
 - [ ] Test with 4 real phones
 
