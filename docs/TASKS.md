@@ -55,7 +55,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Add the rescue challenge
 - [x] Handle player reconnect
 - [x] Handle host takeover
-- [ ] Add and test database rules
+- [x] Add and test database rules *(hardened rules + static audit test in `tests/databaseRules.test.js`; deploy & run live Console Playground / 4-phone test next)*
 - [ ] Test with 4 real phones
 
 ## Phase 4: Mini-games and polish
