@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import roles from '../src/content/roles.json' with { type: 'json' };
 import darjeeling from '../src/content/darjeeling.json' with { type: 'json' };
+import commonEvents from '../src/content/common.json' with { type: 'json' };
+import goa from '../src/content/goa.json' with { type: 'json' };
+import rescueChallenges from '../src/content/rescue.json' with { type: 'json' };
 import destinations from '../src/content/destinations.json' with { type: 'json' };
 import { SLOTS } from '../src/game/events.js';
 import { MVP_ROLE_IDS } from '../src/game/roles.js';
@@ -97,5 +100,37 @@ describe('destinations content', () => {
       .map((card) => card.id)
       .sort();
     expect(playableIds).toEqual(['darjeeling', 'goa']);
+  });
+});
+
+describe('goa, common and rescue content', () => {
+  it('validates shared events and Goa items with unique IDs and free options', () => {
+    const combined = [...commonEvents, ...goa];
+    const seenIds = new Set();
+
+    for (const challenge of combined) {
+      expect(challenge.id).toMatch(KEBAB_CASE);
+      expect(seenIds.has(challenge.id)).toBe(false);
+      seenIds.add(challenge.id);
+      expect(SLOTS).toContain(challenge.slot);
+      expect(MVP_ROLE_IDS).toContain(challenge.role);
+      expect(challenge.options.some((opt) => opt.effects.money >= 0)).toBe(true);
+    }
+
+    expect(commonEvents).toHaveLength(6);
+    expect(goa).toHaveLength(6);
+    for (const slot of SLOTS) {
+      expect(combined.filter((c) => c.slot === slot).length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('defines rescue challenges for both money and energy triggers', () => {
+    const triggers = rescueChallenges.map((item) => item.trigger).sort();
+    expect(triggers).toEqual(['energy', 'money']);
+    for (const item of rescueChallenges) {
+      expect(item.id).toMatch(KEBAB_CASE);
+      expect(item.options.some((opt) => opt.pass === true)).toBe(true);
+      expect(item.options.some((opt) => opt.pass === false)).toBe(true);
+    }
   });
 });

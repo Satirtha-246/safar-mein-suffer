@@ -48,7 +48,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Build the discussion screen with cards and countdown
 - [x] Add role picking and Ready button to it
 - [x] Add text chat with a 200-character limit
-- [ ] Write Goa content and shared events
+- [x] Write Goa content and shared events
 - [ ] Write the host engine
 - [ ] Add the turn timer
 - [ ] Add role powers

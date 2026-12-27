@@ -1,0 +1,142 @@
+[
+  {
+    "id": "delayed-train-station",
+    "slot": "morning",
+    "role": "leader",
+    "text": "Your train is delayed by three hours at the junction. What is the plan?",
+    "options": [
+      {
+        "id": "station-cards-wait",
+        "label": "Play cards and share chai on the platform",
+        "effects": { "money": 0, "energy": -10, "fun": 10, "friendship": 10 }
+      },
+      {
+        "id": "retiring-room-nap",
+        "label": "Rent a retiring room to rest properly",
+        "effects": { "money": -600, "energy": 15, "fun": 0, "friendship": 0 }
+      },
+      {
+        "id": "switch-to-bus",
+        "label": "Cancel seats and jump on an express bus",
+        "effects": { "money": -1200, "energy": -5, "fun": 5, "friendship": 0 }
+      }
+    ]
+  },
+  {
+    "id": "missing-phone-scare",
+    "slot": "morning",
+    "role": "leader",
+    "text": "Someone realizes their phone is missing right before boarding!",
+    "options": [
+      {
+        "id": "search-calmly-together",
+        "label": "Retrace steps calmly as a team",
+        "effects": { "money": 0, "energy": -10, "fun": 0, "friendship": 10 }
+      },
+      {
+        "id": "pay-porter-help",
+        "label": "Tip station staff to check the lost desk",
+        "effects": { "money": -300, "energy": -5, "fun": 0, "friendship": 5 }
+      },
+      {
+        "id": "panic-and-blame",
+        "label": "Argue about who was holding the bag",
+        "effects": { "money": 0, "energy": -12, "fun": -10, "friendship": -15 }
+      }
+    ]
+  },
+  {
+    "id": "group-daypack-shuffle",
+    "slot": "afternoon",
+    "role": "health-guard",
+    "placeholderMinigame": "packing",
+    "text": "One backpack strap snaps! Redistribute the essentials without wearing everyone out.",
+    "options": [
+      {
+        "id": "share-weight-evenly",
+        "label": "Split heavy bottles across everyone",
+        "effects": { "money": 0, "energy": -5, "fun": 5, "friendship": 10 }
+      },
+      {
+        "id": "buy-stitched-tote",
+        "label": "Buy a sturdy cloth bag nearby",
+        "effects": { "money": -350, "energy": 0, "fun": 5, "friendship": 5 }
+      },
+      {
+        "id": "one-person-carries-all",
+        "label": "Let one friend haul the broken bag",
+        "effects": { "money": 0, "energy": -18, "fun": -5, "friendship": -10 }
+      }
+    ]
+  },
+  {
+    "id": "souvenir-stall-haggle",
+    "slot": "afternoon",
+    "role": "cashier",
+    "placeholderMinigame": "bargain",
+    "text": "A local stall sells matching fridge magnets and scarves as a group bundle.",
+    "options": [
+      {
+        "id": "polite-bundle-deal",
+        "label": "Ask nicely for a group discount",
+        "effects": { "money": -500, "energy": 0, "fun": 12, "friendship": 10 }
+      },
+      {
+        "id": "pay-listed-price",
+        "label": "Pay full price to save time",
+        "effects": { "money": -1000, "energy": 0, "fun": 8, "friendship": 5 }
+      },
+      {
+        "id": "skip-souvenirs",
+        "label": "Take a fun group selfie instead",
+        "effects": { "money": 0, "energy": 0, "fun": 5, "friendship": 5 }
+      }
+    ]
+  },
+  {
+    "id": "power-cut-dinner",
+    "slot": "evening",
+    "role": "foodie",
+    "text": "The street loses power right as dinner starts. Candles come out!",
+    "options": [
+      {
+        "id": "candlelight-simple-meal",
+        "label": "Laugh and eat hot dal-chawal by candlelight",
+        "effects": { "money": -400, "energy": 10, "fun": 15, "friendship": 10 }
+      },
+      {
+        "id": "walk-to-generator-hotel",
+        "label": "Walk to a bright restaurant with backup power",
+        "effects": { "money": -1200, "energy": 5, "fun": 5, "friendship": 0 }
+      },
+      {
+        "id": "biscuits-in-room",
+        "label": "Share emergency biscuits at the stay",
+        "effects": { "money": 0, "energy": 0, "fun": -5, "friendship": 0 }
+      }
+    ]
+  },
+  {
+    "id": "sudden-motion-sickness",
+    "slot": "evening",
+    "role": "health-guard",
+    "text": "One friend feels dizzy and exhausted after the long travel day.",
+    "options": [
+      {
+        "id": "first-aid-and-rest",
+        "label": "Give electrolytes, warm water and early sleep",
+        "effects": { "money": -200, "energy": 15, "fun": 0, "friendship": 10 }
+      },
+      {
+        "id": "stay-in-no-spend",
+        "label": "Skip going out and rest together",
+        "effects": { "money": 0, "energy": 10, "fun": -5, "friendship": 5 }
+      },
+      {
+        "id": "push-through-anyway",
+        "label": "Keep exploring late into the night",
+        "effects": { "money": 0, "energy": -20, "fun": 10, "friendship": -10 }
+      }
+    ]
+  }
+]

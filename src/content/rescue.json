@@ -1,0 +1,40 @@
+[
+  {
+    "id": "rescue-low-money",
+    "trigger": "money",
+    "text": "Your team wallet hit ₹0! One quick hustle can save the trip.",
+    "options": [
+      {
+        "id": "help-local-cafe",
+        "label": "Help a homestay host set up chairs for ₹1,000",
+        "pass": true,
+        "effects": { "money": 1000, "energy": -10, "fun": 5, "friendship": 10 }
+      },
+      {
+        "id": "give-up-early",
+        "label": "Call it a trip and head home early",
+        "pass": false,
+        "effects": { "money": 0, "energy": 0, "fun": -10, "friendship": 0 }
+      }
+    ]
+  },
+  {
+    "id": "rescue-low-energy",
+    "trigger": "energy",
+    "text": "Everyone is completely exhausted (0 energy)! Recover or end the trip.",
+    "options": [
+      {
+        "id": "emergency-power-nap",
+        "label": "Find a quiet bench, drink ORS and power nap",
+        "pass": true,
+        "effects": { "money": 0, "energy": 25, "fun": 0, "friendship": 5 }
+      },
+      {
+        "id": "head-home-tired",
+        "label": "Pack up early and end the trip safely",
+        "pass": false,
+        "effects": { "money": 0, "energy": 0, "fun": -5, "friendship": 0 }
+      }
+    ]
+  }
+]
