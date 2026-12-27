@@ -1,0 +1,50 @@
+[
+  {
+    "id": "darjeeling",
+    "name": "Darjeeling",
+    "budget": 12000,
+    "playable": true,
+    "tagline": "Misty tea hills, toy trains and steaming momos.",
+    "highlights": ["Tiger Hill", "Toy Train", "Mall Road"]
+  },
+  {
+    "id": "goa",
+    "name": "Goa",
+    "budget": 18000,
+    "playable": true,
+    "tagline": "Sun, scooters, beach shacks and late-night laughter.",
+    "highlights": ["Baga Beach", "Old Goa", "Scooter Rides"]
+  },
+  {
+    "id": "himachal",
+    "name": "Himachal",
+    "budget": 16000,
+    "playable": false,
+    "tagline": "Snowy valleys, pine trails and riverside cafes.",
+    "highlights": ["Manali", "Kasol", "Mountain Passes"]
+  },
+  {
+    "id": "kerala",
+    "name": "Kerala",
+    "budget": 20000,
+    "playable": false,
+    "tagline": "Backwaters, coconut palms and calm sunset cruises.",
+    "highlights": ["Alleppey", "Munnar", "Houseboats"]
+  },
+  {
+    "id": "arunachal",
+    "name": "Arunachal",
+    "budget": 21000,
+    "playable": false,
+    "tagline": "High monasteries, quiet lakes and wild mountain roads.",
+    "highlights": ["Tawang", "Sela Pass", "Ziro Valley"]
+  },
+  {
+    "id": "kashmir",
+    "name": "Kashmir",
+    "budget": 22000,
+    "playable": false,
+    "tagline": "Dal Lake shikaras, saffron gardens and snowy peaks.",
+    "highlights": ["Srinagar", "Gulmarg", "Pahalgam"]
+  }
+]

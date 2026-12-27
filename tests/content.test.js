@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import roles from '../src/content/roles.json' with { type: 'json' };
 import darjeeling from '../src/content/darjeeling.json' with { type: 'json' };
+import destinations from '../src/content/destinations.json' with { type: 'json' };
 import { SLOTS } from '../src/game/events.js';
 import { MVP_ROLE_IDS } from '../src/game/roles.js';
 
@@ -71,5 +72,30 @@ describe('darjeeling content', () => {
       .map((item) => item.placeholderMinigame)
       .sort();
     expect(minigameTypes).toEqual(['bargain', 'packing', 'quiz']);
+  });
+});
+
+describe('destinations content', () => {
+  it('defines all 6 trip cards with 2 playable MVP destinations', () => {
+    expect(destinations).toHaveLength(6);
+    const ids = new Set();
+
+    for (const card of destinations) {
+      expect(card.id).toMatch(KEBAB_CASE);
+      expect(ids.has(card.id)).toBe(false);
+      ids.add(card.id);
+      expect(card.name.length).toBeGreaterThan(0);
+      expect(typeof card.budget).toBe('number');
+      expect(card.budget).toBeGreaterThan(0);
+      expect(typeof card.playable).toBe('boolean');
+      expect(card.tagline.length).toBeGreaterThan(0);
+      expect(card.highlights.length).toBeGreaterThanOrEqual(2);
+    }
+
+    const playableIds = destinations
+      .filter((card) => card.playable)
+      .map((card) => card.id)
+      .sort();
+    expect(playableIds).toEqual(['darjeeling', 'goa']);
   });
 });

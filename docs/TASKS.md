@@ -44,7 +44,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [ ] Build role reveal and role choosing
 - [x] Write `store.js` and live room listening
 - [ ] Add voting and tie-break
-- [ ] Write `destinations.json` for the 6 trip cards
+- [x] Write `destinations.json` for the 6 trip cards
 - [ ] Build the discussion screen with cards and countdown
 - [ ] Add role picking and Ready button to it
 - [ ] Add text chat with a 200-character limit
