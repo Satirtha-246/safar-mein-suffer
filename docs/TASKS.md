@@ -15,7 +15,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Create the Firebase project, enable Anonymous Auth and Realtime Database
 - [x] Add `.env.example`, `.gitignore` and `firebase/config.js`
 - [x] Run `firebase init` for Hosting and Database (created `firebase.json` and locked `database.rules.json`; link your project with `firebase use --add`)
-- [ ] Deploy an empty page
+- [x] Deploy an empty page (deployed single-player prototype + locked rules to https://safar-mein-suffer.web.app)
 
 ## Phase 2: Single-player prototype
 - [x] Write `rng.js` (seeded random) with tests
