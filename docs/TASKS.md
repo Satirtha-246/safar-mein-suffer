@@ -47,7 +47,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Write `destinations.json` for the 6 trip cards
 - [ ] Build the discussion screen with cards and countdown
 - [ ] Add role picking and Ready button to it
-- [ ] Add text chat with a 200-character limit
+- [x] Add text chat with a 200-character limit
 - [ ] Write Goa content and shared events
 - [ ] Write the host engine
 - [ ] Add the turn timer
