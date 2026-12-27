@@ -9,8 +9,8 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [ ] Update `GDD.md`
 
 ## Phase 1: Setup
-- [ ] Create the GitHub repository and add these documents
-- [ ] Create the Vite project (vanilla JavaScript)
+- [x] Create the GitHub repository and add these documents
+- [x] Create the Vite project (vanilla JavaScript)
 - [ ] Add ESLint, Prettier and Vitest with their config and npm scripts
 - [ ] Create the Firebase project, enable Anonymous Auth and Realtime Database
 - [ ] Add `.env.example`, `.gitignore` and `firebase/config.js`

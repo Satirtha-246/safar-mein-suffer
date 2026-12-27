@@ -1,1 +1,9 @@
 .DS_Store
+node_modules/
+dist/
+coverage/
+.firebase/
+.env
+.env.*
+!.env.example
+*.log

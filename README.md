@@ -1,4 +1,4 @@
-# Trip with Friends
+# Safar-Mein-Suffer
 
 A co-operative browser game: join your friends, take a role, vote on a trip and survive the challenges together.
 
@@ -15,7 +15,7 @@ To be added.
 ## Setup
 ```bash
 git clone <your-repo-url>
-cd trip-with-friends
+cd safar-mein-suffer
 npm install
 cp .env.example .env.local
 ```
@@ -49,7 +49,7 @@ npx firebase deploy --only hosting,database
 Set the Hosting public folder to `dist` during `firebase init`.
 
 ## Documents
-- [GDD.md](GDD.md): what we are building
-- [ARCHITECTURE.md](ARCHITECTURE.md): how it is built
-- [TASKS.md](TASKS.md): what to do next
-- [AGENTS.md](AGENTS.md): coding rules
+- [GDD.md](docs/GDD.md): what we are building
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built
+- [TASKS.md](docs/TASKS.md): what to do next
+- [AGENTS.md](docs/AGENTS.md): coding rules
