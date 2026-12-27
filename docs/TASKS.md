@@ -22,7 +22,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Write `meters.js` (apply effects, limits) with tests
 - [x] Write `roles.js` (Auto, Choose, Host assigns) with tests
 - [x] Write `events.js` (pick the next challenge) with tests
-- [ ] Write `score.js` with tests
+- [x] Write `score.js` with tests
 - [ ] Add `roles.json`
 - [ ] Add the first 5 challenges to `darjeeling.json`
 - [ ] Build the challenge card screen
