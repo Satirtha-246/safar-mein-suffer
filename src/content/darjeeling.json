@@ -1,0 +1,118 @@
+[
+  {
+    "id": "toy-train-full",
+    "slot": "morning",
+    "role": "leader",
+    "text": "The Darjeeling toy train is full. How does the group head uphill?",
+    "options": [
+      {
+        "id": "shared-jeep",
+        "label": "Take a shared jeep",
+        "effects": { "money": -600, "energy": -5, "fun": 5, "friendship": 0 }
+      },
+      {
+        "id": "wait-next-train",
+        "label": "Wait for the next train",
+        "effects": { "money": 0, "energy": -15, "fun": 10, "friendship": -5 }
+      },
+      {
+        "id": "private-cab",
+        "label": "Book a private cab with music",
+        "effects": { "money": -1800, "energy": 5, "fun": 15, "friendship": 5 }
+      }
+    ]
+  },
+  {
+    "id": "tiger-hill-fog",
+    "slot": "morning",
+    "role": "health-guard",
+    "text": "Thick fog covers Tiger Hill at 5 AM. The cold is biting.",
+    "options": [
+      {
+        "id": "hot-tea-wait",
+        "label": "Buy hot Darjeeling tea and wait",
+        "effects": { "money": -400, "energy": 5, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "stay-and-shiver",
+        "label": "Hold your spot without spending",
+        "effects": { "money": 0, "energy": -18, "fun": -5, "friendship": 0 }
+      },
+      {
+        "id": "head-back-early",
+        "label": "Head back early for extra sleep",
+        "effects": { "money": 0, "energy": 10, "fun": -10, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "mall-road-jacket-bargain",
+    "slot": "afternoon",
+    "role": "cashier",
+    "placeholderMinigame": "bargain",
+    "text": "A Mall Road seller offers warm jackets for ₹1,600. Time to bargain!",
+    "options": [
+      {
+        "id": "pay-asking-price",
+        "label": "Pay the full price and move on",
+        "effects": { "money": -1600, "energy": 0, "fun": 5, "friendship": 5 }
+      },
+      {
+        "id": "counter-offer-fair",
+        "label": "Politely bargain down to ₹900",
+        "effects": { "money": -900, "energy": -5, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "walk-away",
+        "label": "Walk away and share extra layers",
+        "effects": { "money": 0, "energy": -10, "fun": -5, "friendship": 0 }
+      }
+    ]
+  },
+  {
+    "id": "momos-vs-cafe",
+    "slot": "evening",
+    "role": "foodie",
+    "text": "Everyone is starving after walking Mall Road. Where do you eat?",
+    "options": [
+      {
+        "id": "street-momos",
+        "label": "Steaming street momos and thukpa",
+        "effects": { "money": -500, "energy": 10, "fun": 10, "friendship": 10 }
+      },
+      {
+        "id": "famous-cafe",
+        "label": "Fancy heritage cafe dinner",
+        "effects": { "money": -1800, "energy": 15, "fun": 15, "friendship": 5 }
+      },
+      {
+        "id": "homestay-snacks",
+        "label": "Eat packed snacks back at the stay",
+        "effects": { "money": 0, "energy": 5, "fun": -10, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "split-dinner-bill",
+    "slot": "evening",
+    "role": "cashier",
+    "text": "The bill note is missing and two friends remember different totals.",
+    "options": [
+      {
+        "id": "recheck-calmly",
+        "label": "Recheck items together calmly",
+        "effects": { "money": 0, "energy": -5, "fun": 0, "friendship": 10 }
+      },
+      {
+        "id": "pay-extra-peace",
+        "label": "Cover the gap from the team fund",
+        "effects": { "money": -400, "energy": 0, "fun": 0, "friendship": 5 }
+      },
+      {
+        "id": "argue-over-rupees",
+        "label": "Argue over every last rupee",
+        "effects": { "money": 0, "energy": -10, "fun": -10, "friendship": -15 }
+      }
+    ]
+  }
+]

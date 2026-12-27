@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import roles from '../src/content/roles.json' with { type: 'json' };
+import darjeeling from '../src/content/darjeeling.json' with { type: 'json' };
+import { SLOTS } from '../src/game/events.js';
 import { MVP_ROLE_IDS } from '../src/game/roles.js';
 
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EFFECT_KEYS = ['money', 'energy', 'fun', 'friendship'];
 
 describe('roles content', () => {
   it('defines all four MVP roles with kebab-case IDs and descriptions', () => {
@@ -14,6 +17,43 @@ describe('roles content', () => {
       expect(role.responsibility.length).toBeGreaterThan(0);
       expect(role.power.length).toBeGreaterThan(0);
       expect(role.weakness.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('darjeeling content', () => {
+  it('contains at least 5 valid challenges with unique IDs and free options', () => {
+    expect(darjeeling.length).toBeGreaterThanOrEqual(5);
+    const seenIds = new Set();
+
+    for (const challenge of darjeeling) {
+      expect(challenge.id).toMatch(KEBAB_CASE);
+      expect(seenIds.has(challenge.id)).toBe(false);
+      seenIds.add(challenge.id);
+
+      expect(SLOTS).toContain(challenge.slot);
+      expect(MVP_ROLE_IDS).toContain(challenge.role);
+      expect(challenge.text.length).toBeGreaterThan(0);
+      expect(challenge.options.length).toBeGreaterThanOrEqual(2);
+
+      const optionIds = new Set();
+      let hasFreeOption = false;
+
+      for (const option of challenge.options) {
+        expect(option.id).toMatch(KEBAB_CASE);
+        expect(optionIds.has(option.id)).toBe(false);
+        optionIds.add(option.id);
+        expect(option.label.length).toBeGreaterThan(0);
+
+        for (const key of EFFECT_KEYS) {
+          expect(typeof option.effects[key]).toBe('number');
+        }
+        if (option.effects.money >= 0) {
+          hasFreeOption = true;
+        }
+      }
+
+      expect(hasFreeOption).toBe(true);
     }
   });
 });
