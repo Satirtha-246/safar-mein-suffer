@@ -20,7 +20,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 ## Phase 2: Single-player prototype
 - [x] Write `rng.js` (seeded random) with tests
 - [x] Write `meters.js` (apply effects, limits) with tests
-- [ ] Write `roles.js` (Auto, Choose, Host assigns) with tests
+- [x] Write `roles.js` (Auto, Choose, Host assigns) with tests
 - [ ] Write `events.js` (pick the next challenge) with tests
 - [ ] Write `score.js` with tests
 - [ ] Add `roles.json`
