@@ -5,4 +5,8 @@ export default defineConfig({
     port: 5173,
     strictPort: false,
   },
+  test: {
+    include: ['tests/**/*.test.js'],
+    environment: 'node',
+  },
 });

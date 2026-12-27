@@ -11,7 +11,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 ## Phase 1: Setup
 - [x] Create the GitHub repository and add these documents
 - [x] Create the Vite project (vanilla JavaScript)
-- [ ] Add ESLint, Prettier and Vitest with their config and npm scripts
+- [x] Add ESLint, Prettier and Vitest with their config and npm scripts
 - [ ] Create the Firebase project, enable Anonymous Auth and Realtime Database
 - [ ] Add `.env.example`, `.gitignore` and `firebase/config.js`
 - [ ] Run `firebase init` for Hosting and Database
