@@ -25,7 +25,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Write `score.js` with tests
 - [x] Add `roles.json`
 - [x] Add the first 5 challenges to `darjeeling.json`
-- [ ] Build the challenge card screen
+- [x] Build the challenge card screen
 - [ ] Build the meters bar
 - [ ] Build the trip report screen
 - [ ] Reach 9 items (3 morning, 3 mini-game, 3 evening)
