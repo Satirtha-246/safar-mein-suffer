@@ -22,7 +22,7 @@ describe('roles content', () => {
 });
 
 describe('darjeeling content', () => {
-  it('contains at least 5 valid challenges with unique IDs and free options', () => {
+  it('contains valid challenges with unique IDs and free options', () => {
     expect(darjeeling.length).toBeGreaterThanOrEqual(5);
     const seenIds = new Set();
 
@@ -55,5 +55,21 @@ describe('darjeeling content', () => {
 
       expect(hasFreeOption).toBe(true);
     }
+  });
+
+  it('has 9 items balanced evenly (3 morning, 3 afternoon, 3 evening)', () => {
+    const counts = { morning: 0, afternoon: 0, evening: 0 };
+    for (const challenge of darjeeling) {
+      counts[challenge.slot] += 1;
+    }
+
+    expect(darjeeling).toHaveLength(9);
+    expect(counts).toEqual({ morning: 3, afternoon: 3, evening: 3 });
+
+    const minigameTypes = darjeeling
+      .filter((item) => item.slot === 'afternoon')
+      .map((item) => item.placeholderMinigame)
+      .sort();
+    expect(minigameTypes).toEqual(['bargain', 'packing', 'quiz']);
   });
 });

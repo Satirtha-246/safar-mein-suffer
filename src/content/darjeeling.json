@@ -114,5 +114,99 @@
         "effects": { "money": 0, "energy": -10, "fun": -10, "friendship": -15 }
       }
     ]
+  },
+  {
+    "id": "landslide-road-detour",
+    "slot": "morning",
+    "role": "leader",
+    "text": "A small landslide blocks the main road to the monastery.",
+    "options": [
+      {
+        "id": "guided-shortcut-jeep",
+        "label": "Hire a local driver for the detour",
+        "effects": { "money": -700, "energy": -5, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "walk-uphill-trail",
+        "label": "Hike the scenic footpath together",
+        "effects": { "money": 0, "energy": -20, "fun": 15, "friendship": 10 }
+      },
+      {
+        "id": "skip-monastery",
+        "label": "Skip it and stroll around town",
+        "effects": { "money": 0, "energy": 5, "fun": -5, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "backpack-packing-check",
+    "slot": "afternoon",
+    "role": "leader",
+    "placeholderMinigame": "packing",
+    "text": "Rain clouds are rolling in before your hike. What goes in the daypacks?",
+    "options": [
+      {
+        "id": "pack-essentials-light",
+        "label": "Pack raincoats, water and snacks only",
+        "effects": { "money": 0, "energy": -5, "fun": 5, "friendship": 5 }
+      },
+      {
+        "id": "buy-disposable-ponchos",
+        "label": "Buy cheap ponchos at the corner stall",
+        "effects": { "money": -300, "energy": 0, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "pack-everything",
+        "label": "Stuff in every sweater and camera gear",
+        "effects": { "money": 0, "energy": -18, "fun": 5, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "darjeeling-heritage-quiz",
+    "slot": "afternoon",
+    "role": "foodie",
+    "placeholderMinigame": "quiz",
+    "text": "A tea estate host challenges your team to a quick trivia round for free samples!",
+    "options": [
+      {
+        "id": "team-guess-carefully",
+        "label": "Discuss and answer together",
+        "effects": { "money": 0, "energy": 5, "fun": 15, "friendship": 10 }
+      },
+      {
+        "id": "buy-tasting-flight",
+        "label": "Pay for the guided tea tasting flight",
+        "effects": { "money": -800, "energy": 10, "fun": 15, "friendship": 5 }
+      },
+      {
+        "id": "skip-quiz-rest",
+        "label": "Skip trivia and sit in the garden",
+        "effects": { "money": 0, "energy": 10, "fun": -5, "friendship": 0 }
+      }
+    ]
+  },
+  {
+    "id": "late-night-chill",
+    "slot": "evening",
+    "role": "health-guard",
+    "text": "After dinner, everyone is tired but wants one more memory before bed.",
+    "options": [
+      {
+        "id": "early-sleep-tea",
+        "label": "Drink warm ginger tea and sleep early",
+        "effects": { "money": -200, "energy": 20, "fun": 0, "friendship": 5 }
+      },
+      {
+        "id": "board-games-homestay",
+        "label": "Play cards and share trip jokes indoors",
+        "effects": { "money": 0, "energy": 5, "fun": 15, "friendship": 15 }
+      },
+      {
+        "id": "late-night-walk",
+        "label": "Take a midnight walk in the freezing mist",
+        "effects": { "money": 0, "energy": -15, "fun": 15, "friendship": 5 }
+      }
+    ]
   }
 ]
