@@ -1,0 +1,81 @@
+# Tasks
+
+Work from top to bottom. Each task should take 30 minutes to a few hours.
+
+## Phase 0: Test on paper
+- [ ] Write the 4 role cards
+- [ ] Write one full day (morning, afternoon, evening) on paper
+- [ ] Play it with friends, time it, and note where anyone waits or gets bored
+- [ ] Update `GDD.md`
+
+## Phase 1: Setup
+- [ ] Create the GitHub repository and add these documents
+- [ ] Create the Vite project (vanilla JavaScript)
+- [ ] Add ESLint, Prettier and Vitest with their config and npm scripts
+- [ ] Create the Firebase project, enable Anonymous Auth and Realtime Database
+- [ ] Add `.env.example`, `.gitignore` and `firebase/config.js`
+- [ ] Run `firebase init` for Hosting and Database
+- [ ] Deploy an empty page
+
+## Phase 2: Single-player prototype
+- [ ] Write `rng.js` (seeded random) with tests
+- [ ] Write `meters.js` (apply effects, limits) with tests
+- [ ] Write `roles.js` (Auto, Choose, Host assigns) with tests
+- [ ] Write `events.js` (pick the next challenge) with tests
+- [ ] Write `score.js` with tests
+- [ ] Add `roles.json`
+- [ ] Add the first 5 challenges to `darjeeling.json`
+- [ ] Build the challenge card screen
+- [ ] Build the meters bar
+- [ ] Build the trip report screen
+- [ ] Reach 9 items (3 morning, 3 mini-game, 3 evening)
+- [ ] Content batch 1: up to 14 items
+- [ ] Content batch 2: up to 19 items
+- [ ] Content batch 3: up to 24 items
+- [ ] Content batch 4: up to 30 items
+- [ ] Content batch 5: up to 36 items (can continue during later phases)
+- [ ] Skip items the room has already seen
+
+## Phase 3: Multiplayer
+- [ ] Add anonymous sign-in
+- [ ] Write create room and join room
+- [ ] Build the home and lobby screens
+- [ ] Build the room settings panel and Quick Start
+- [ ] Build role reveal and role choosing
+- [ ] Write `store.js` and live room listening
+- [ ] Add voting and tie-break
+- [ ] Write `destinations.json` for the 6 trip cards
+- [ ] Build the discussion screen with cards and countdown
+- [ ] Add role picking and Ready button to it
+- [ ] Add text chat with a 200-character limit
+- [ ] Write Goa content and shared events
+- [ ] Write the host engine
+- [ ] Add the turn timer
+- [ ] Add role powers
+- [ ] Add the rescue challenge
+- [ ] Handle player reconnect
+- [ ] Handle host takeover
+- [ ] Add and test database rules
+- [ ] Test with 4 real phones
+
+## Phase 4: Mini-games and polish
+- [ ] Packing mini-game
+- [ ] Bargaining mini-game
+- [ ] Destination quiz
+- [ ] Icons, illustrations and animations
+- [ ] Sounds with a mute button
+- [ ] Mobile layout fixes
+
+## Phase 5: Launch
+- [ ] Playtest with two friend groups; a full game must take 15–20 minutes
+- [ ] Balance meters and prices
+- [ ] Fix the main bugs
+- [ ] Write the README screenshots section
+- [ ] Deploy to Firebase Hosting and share the link
+
+## Later
+- [ ] 3D map with Three.js
+- [ ] Secret missions
+- [ ] Extra roles and player limit of 8
+- [ ] Destination voting and more destinations
+- [ ] Trip album and leaderboard
