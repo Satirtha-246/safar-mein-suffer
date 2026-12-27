@@ -38,7 +38,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 
 ## Phase 3: Multiplayer
 - [x] Add anonymous sign-in
-- [ ] Write create room and join room
+- [x] Write create room and join room
 - [ ] Build the home and lobby screens
 - [ ] Build the room settings panel and Quick Start
 - [ ] Build role reveal and role choosing
