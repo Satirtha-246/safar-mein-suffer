@@ -1,0 +1,30 @@
+[
+  {
+    "id": "leader",
+    "name": "Leader and Planner",
+    "responsibility": "Plan, break tied votes",
+    "power": "Change one plan",
+    "weakness": "Failed plans cost extra friendship"
+  },
+  {
+    "id": "cashier",
+    "name": "Cashier",
+    "responsibility": "Approve spending",
+    "power": "Ask for a discount",
+    "weakness": "Wrong accounts cost money"
+  },
+  {
+    "id": "foodie",
+    "name": "Foodie",
+    "responsibility": "All food and water",
+    "power": "Find a cheap, good eatery",
+    "weakness": "Over-ordering events"
+  },
+  {
+    "id": "health-guard",
+    "name": "Health Guard",
+    "responsibility": "Health and rest",
+    "power": "Restore energy with first aid",
+    "weakness": "Gets tired if rest is skipped"
+  }
+]
