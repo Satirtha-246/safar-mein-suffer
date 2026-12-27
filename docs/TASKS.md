@@ -3,10 +3,10 @@
 Work from top to bottom. Each task should take 30 minutes to a few hours.
 
 ## Phase 0: Test on paper
-- [ ] Write the 4 role cards
-- [ ] Write one full day (morning, afternoon, evening) on paper
-- [ ] Play it with friends, time it, and note where anyone waits or gets bored
-- [ ] Update `GDD.md`
+- [x] Write the 4 role cards (see `docs/phase-0-paper-test.md`)
+- [x] Write one full day (morning, afternoon, evening) on paper (see `docs/phase-0-paper-test.md`)
+- [ ] Play it with friends, time it, and note where anyone waits or gets bored *(desk walkthrough done; real friend playtest still pending)*
+- [x] Update `GDD.md`
 
 ## Phase 1: Setup
 - [x] Create the GitHub repository and add these documents

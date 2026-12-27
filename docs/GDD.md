@@ -1,4 +1,4 @@
-# Trip with Friends: Game Design Document
+# Safar-Mein-Suffer: Game Design Document
 
 ## Overview
 A browser game where friends join a room, take roles, plan a trip and complete challenges until the trip ends. It is co-operative: the team wins or struggles together.
@@ -60,7 +60,7 @@ Each card shows a picture, a short description, highlights and an estimated team
 | Arunachal | ₹21,000 | Coming soon |
 | Kashmir | ₹22,000 | Coming soon |
 
-A tie is broken by a random draw. With no votes, the trip is random. Unchosen or clashing roles are assigned randomly when the timer ends.
+A tie in the **discussion trip vote** is broken by a random draw (roles are not assigned yet). A tie in a **journey morning vote** is broken by the **Leader** (or random if the Leader did not vote). With no votes, the trip is random. Unchosen or clashing roles are assigned randomly when the timer ends.
 
 ## Meters (shared by the team)
 | Meter | Start | Range |
@@ -111,7 +111,7 @@ With fewer than 4 players, some players get two roles so all four MVP roles are 
 ## Winning and losing
 The trip is complete after the last day. If money or energy reaches 0, a **rescue challenge** appears. Passing it restores a small amount. Failing it ends the trip early with a report.
 
-**Score** = average of (money left as % of budget, energy, fun, friendship) + 5 for each successful challenge.
+**Score** = average of (money left as % of starting room budget clamped 0–100%, energy, fun, friendship) + 5 for each completed challenge. *(For a 3-day game with 9 events, the bonus is up to +45, so finishing around 75% average meters reaches 120.)*
 
 | Score | Rating |
 |---|---|
@@ -138,4 +138,10 @@ Bright, clean, low-poly style. The MVP uses cards, icons and illustrations. A 3D
 - The host disconnects: a connected player takes over.
 - The timer ends with no vote: the Leader's choice wins. If none, a random option.
 - The room is full or the game has started: show a clear message.
-- Not enough money for an option: disable it, and keep at least one free option.
+- Not enough money for an option: disable it, and keep at least one free option. Forced planning or penalty costs can still lower money to 0 (clamped at 0), triggering the rescue challenge.
+
+## Phase 0 paper walkthrough notes
+See [`docs/phase-0-paper-test.md`](phase-0-paper-test.md) for the printable 4 role cards, Darjeeling Day 1 script, and blank friend scorecard. Key pacing fixes from the desk walkthrough (real friend playtest still pending):
+- **Tight budget planning costs:** offer cheap planning options (~₹3,200) alongside Normal (~₹6,200) so a Tight ₹8,000 budget is not nearly empty on Day 1.
+- **Morning/evening waiting:** end timers as soon as everyone submits, and give waiting players quick advice/reaction chips.
+- **Evening pacing:** keep the Cashier veto step snappy (10–15 s) so Foodie → Cashier → Health Guard does not drag past ~60 s.
