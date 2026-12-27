@@ -42,7 +42,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [ ] Build the home and lobby screens
 - [ ] Build the room settings panel and Quick Start
 - [ ] Build role reveal and role choosing
-- [ ] Write `store.js` and live room listening
+- [x] Write `store.js` and live room listening
 - [ ] Add voting and tie-break
 - [ ] Write `destinations.json` for the 6 trip cards
 - [ ] Build the discussion screen with cards and countdown
