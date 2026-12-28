@@ -1,4 +1,6 @@
-import darjeelingHub from '../content/hubs/darjeeling.json' with { type: 'json' };
+import { HUB_BY_ID } from '../content/hubs/index.js';
+import missionsData from '../content/missions.json' with { type: 'json' };
+import rolesV2 from '../content/rolesV2.json' with { type: 'json' };
 import {
   calculateStartingEconomy,
   calculateV2Score,
@@ -6,21 +8,13 @@ import {
 } from '../game/economy.js';
 import { clampMeter } from '../game/meters.js';
 import { createRng } from '../game/rng.js';
+import { savePostcard } from '../storage/albumDb.js';
 import { playSfx } from '../ui/audio.js';
 import { renderVirtualJoystick } from '../ui/components/joystick.js';
 import { mountTopDownFallback } from '../world2d/topDownCanvas.js';
 
-const ROLE_SWITCH = [
-  { id: 'leader', label: 'Leader' },
-  { id: 'cashier', label: 'Cashier' },
-  { id: 'foodie', label: 'Foodie' },
-  { id: 'health-guard', label: 'Health' },
-];
+const QUICK_EMOTES = ['Hi!', 'Tea?', 'Help!', 'Scam!'];
 
-/**
- * Check whether the browser supports WebGL before attempting to load Three.js.
- * @returns {boolean}
- */
 function supportsWebGL() {
   try {
     const canvas = document.createElement('canvas');
@@ -31,13 +25,16 @@ function supportsWebGL() {
 }
 
 /**
- * Controller for the v2 Darjeeling 3D Third-Person Vertical Slice.
- * Lazy-loads Three.js on demand and falls back smoothly to 2D Canvas.
+ * Unified v2 3D/2D Adventure Controller supporting all 6 biomes, all 9 distinct
+ * physical role stations, Negotiator sweet-spot timing bar, Luggage rack balancer,
+ * live Photographer PNG postcard capture -> IndexedDB Trip Album, emotes & missions!
  * @param {{ sceneLayer: HTMLElement, hudLayer: HTMLElement, onExit: () => void }} options
  */
 export function createWorldController({ sceneLayer, hudLayer, onExit }) {
-  const rng = createRng('v2-darjeeling-slice');
-  const startEcon = calculateStartingEconomy(darjeelingHub.baseBudget, 'normal');
+  let rng = createRng('v2-adventure');
+  let hub = HUB_BY_ID.darjeeling;
+  let difficulty = 'normal';
+  let startEcon = calculateStartingEconomy(hub.baseBudget, difficulty);
 
   let rendererHandle = null;
   let active = false;
@@ -48,7 +45,9 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let fun = 55;
   let friendship = 68;
   let objectivesDone = 0;
-  let toastText = 'Use joystick or WASD to explore Darjeeling!';
+  let claimedSecrets = new Set();
+  let mission = missionsData[0];
+  let toastText = 'Explore with joystick / WASD. Drag sky to orbit!';
   let debugStats = '';
   let keysPressed = new Set();
   let joyInput = { dx: 0, dz: 0 };
@@ -60,12 +59,11 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let modeBtn = null;
   let debugEl = null;
   let staminaPoll = null;
-  let vendorPanel = null;
+  let activeModal = null;
+  let haggleRaf = 0;
 
   function syncInput() {
-    if (!rendererHandle) {
-      return;
-    }
+    if (!rendererHandle) return;
     let dx = joyInput.dx;
     let dz = joyInput.dz;
     if (keysPressed.has('ArrowLeft') || keysPressed.has('KeyA')) dx -= 1;
@@ -78,14 +76,21 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
 
   function showToast(message) {
     toastText = message;
-    if (toastEl) {
-      toastEl.textContent = message;
+    if (toastEl) toastEl.textContent = message;
+  }
+
+  function closeModal() {
+    if (haggleRaf) {
+      cancelAnimationFrame(haggleRaf);
+      haggleRaf = 0;
     }
+    if (activeModal?.parentNode) activeModal.parentNode.removeChild(activeModal);
+    activeModal = null;
   }
 
   function refreshHud() {
     if (moneyPill) {
-      moneyPill.textContent = `₹${money.toLocaleString('en-IN')} · Fun ${fun} · Fr ${friendship}`;
+      moneyPill.textContent = `₹${money.toLocaleString('en-IN')} · F:${fun} · Fr:${friendship}`;
     }
     if (staminaPill && rendererHandle) {
       const stamina = Math.round(rendererHandle.getPlayer().stamina ?? 100);
@@ -100,110 +105,260 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
         actionBtn.textContent = 'Walk to a station';
       }
     }
-    if (modeBtn) {
-      modeBtn.textContent = use2D ? 'Switch to 3D' : '2D Mode';
-    }
-    if (debugEl) {
-      debugEl.textContent = debugStats;
-    }
-  }
-
-  function closeVendorPanel() {
-    if (vendorPanel?.parentNode) {
-      vendorPanel.parentNode.removeChild(vendorPanel);
-    }
-    vendorPanel = null;
+    if (modeBtn) modeBtn.textContent = use2D ? '3D Mode' : '2D Mode';
+    if (debugEl) debugEl.textContent = debugStats;
   }
 
   function openVendorPanel(station) {
-    closeVendorPanel();
-    const flaggedScam = rng.next() < (station.scamChance ?? 0.4);
+    closeModal();
+    const flaggedScam = rng.next() < (station.scamChance ?? 0.45);
     const panel = document.createElement('div');
     panel.className = 'card world-modal anim-pop-in';
-
     const heading = document.createElement('h3');
     heading.className = 'world-modal-title';
     heading.textContent = flaggedScam
       ? `${station.label}: Suspicious bill ₹${station.cost}!`
       : `${station.label}: Fair bill ₹${station.cost}`;
-
     const btnRow = document.createElement('div');
     btnRow.className = 'world-modal-actions';
-
-    for (const choice of [
+    for (const c of [
       { id: 'discount', label: 'Flash Discount (-25%)', cls: 'btn btn-primary' },
       { id: 'approve', label: 'Approve Bill', cls: 'btn btn-secondary' },
       { id: 'veto', label: 'Veto / Walk Away', cls: 'btn btn-ghost' },
     ]) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = choice.cls;
-      b.textContent = choice.label;
+      b.className = c.cls;
+      b.textContent = c.label;
       b.addEventListener('click', () => {
         const res = resolveVendorAction({
           money,
           friendship,
           price: station.cost,
           flaggedScam,
-          action: choice.id,
+          action: c.id,
         });
         money = res.money;
         friendship = res.friendship;
         objectivesDone += 1;
         playSfx(res.saved >= 0 ? 'success' : 'warn');
         showToast(res.message);
-        closeVendorPanel();
+        closeModal();
         refreshHud();
       });
       btnRow.append(b);
     }
-
     panel.append(heading, btnRow);
     worldHudRoot?.append(panel);
-    vendorPanel = panel;
+    activeModal = panel;
   }
 
-  function handleAction() {
-    if (!activeStation || !rendererHandle) {
-      return;
+  function openNegotiatorBar(station) {
+    closeModal();
+    const panel = document.createElement('div');
+    panel.className = 'card world-modal anim-pop-in';
+    const heading = document.createElement('h3');
+    heading.className = 'world-modal-title';
+    heading.textContent = `${station.label}: Stop marker in green!`;
+
+    const bar = document.createElement('div');
+    bar.className = 'haggle-track';
+    const sweet = document.createElement('div');
+    sweet.className = 'haggle-sweet';
+    const cursor = document.createElement('div');
+    cursor.className = 'haggle-cursor';
+    bar.append(sweet, cursor);
+
+    let pos = 0;
+    let dir = 1;
+    function step() {
+      pos += dir * 1.9;
+      if (pos >= 100) {
+        pos = 100;
+        dir = -1;
+      } else if (pos <= 0) {
+        pos = 0;
+        dir = 1;
+      }
+      cursor.style.left = `${pos}%`;
+      haggleRaf = requestAnimationFrame(step);
+    }
+    haggleRaf = requestAnimationFrame(step);
+
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.className = 'btn btn-primary';
+    stopBtn.textContent = 'LOCK OFFER!';
+    stopBtn.addEventListener('click', () => {
+      const hitSweet = pos >= 36 && pos <= 64;
+      const cost = hitSweet ? Math.round(station.cost * 0.6) : station.cost;
+      money = Math.max(0, money - cost);
+      fun = clampMeter(fun + (hitSweet ? 12 : 2), 0, 100);
+      objectivesDone += 1;
+      playSfx(hitSweet ? 'success' : 'warn');
+      showToast(
+        hitSweet
+          ? `SWEET DEAL! Paid ₹${cost} (-40%!) +12 Fun`
+          : `Missed sweet spot — paid ₹${cost}.`
+      );
+      closeModal();
+      refreshHud();
+    });
+
+    panel.append(heading, bar, stopBtn);
+    worldHudRoot?.append(panel);
+    activeModal = panel;
+  }
+
+  function openLuggagePanel(station) {
+    closeModal();
+    const panel = document.createElement('div');
+    panel.className = 'card world-modal anim-pop-in';
+    const heading = document.createElement('h3');
+    heading.className = 'world-modal-title';
+    heading.textContent = `${station.label}: Balance 3 bags (max 10 kg)`;
+
+    const bags = [
+      { label: 'Suitcase', kg: 5 },
+      { label: 'Tea Box', kg: 2 },
+      { label: 'Daypack', kg: 3 },
+      { label: 'Hair Dryer', kg: 4 },
+    ];
+    const picked = new Set();
+    const grid = document.createElement('div');
+    grid.className = 'pack-grid';
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.className = 'btn btn-primary';
+    confirmBtn.textContent = 'Strap rack (0/10 kg)';
+
+    for (const bag of bags) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pack-item-btn';
+      b.textContent = `${bag.label} (${bag.kg} kg)`;
+      b.addEventListener('click', () => {
+        if (picked.has(bag.label)) picked.delete(bag.label);
+        else picked.add(bag.label);
+        b.classList.toggle('pack-item-active', picked.has(bag.label));
+        const total = bags.filter((x) => picked.has(x.label)).reduce((s, x) => s + x.kg, 0);
+        confirmBtn.textContent = `Strap rack (${total}/10 kg)`;
+      });
+      grid.append(b);
     }
 
-    if (activeStation.id === 'jacket-shop') {
+    confirmBtn.addEventListener('click', () => {
+      const total = bags.filter((x) => picked.has(x.label)).reduce((s, x) => s + x.kg, 0);
+      if (total > 10) {
+        friendship = clampMeter(friendship - 4, 0, 100);
+        playSfx('warn');
+        showToast(`Rack overloaded (${total} kg)! Bags wobbled.`);
+      } else if (total >= 7) {
+        friendship = clampMeter(friendship + 8, 0, 100);
+        objectivesDone += 1;
+        playSfx('success');
+        showToast(`Balanced ${total}/10 kg perfectly! (+8 Friend)`);
+      } else {
+        playSfx('tap');
+        showToast(`Strapped light (${total}/10 kg).`);
+      }
+      closeModal();
+      refreshHud();
+    });
+
+    panel.append(heading, grid, confirmBtn);
+    worldHudRoot?.append(panel);
+    activeModal = panel;
+  }
+
+  async function handleAction() {
+    if (!activeStation || !rendererHandle) return;
+    const st = activeStation;
+
+    if (st.role === 'cashier') {
       playSfx('tap');
-      openVendorPanel(activeStation);
+      openVendorPanel(st);
       return;
     }
-
-    if (activeStation.id === 'map-board') {
+    if (st.role === 'negotiator') {
+      playSfx('tap');
+      openNegotiatorBar(st);
+      return;
+    }
+    if (st.role === 'luggage-manager') {
+      playSfx('tap');
+      openLuggagePanel(st);
+      return;
+    }
+    if (st.role === 'photographer') {
+      const shot = rendererHandle.capturePostcard?.();
+      playSfx('shutter');
+      fun = clampMeter(fun + 12, 0, 100);
+      friendship = clampMeter(friendship + 6, 0, 100);
+      objectivesDone += 1;
+      if (shot) {
+        const saved = await savePostcard({
+          destination: hub.name,
+          role: activeRole,
+          caption: st.label,
+          imageUrl: shot,
+        });
+        showToast(
+          saved
+            ? 'Postcard saved to Trip Album! (+12 Fun)'
+            : 'Snapshot taken! (+12 Fun, Album unavailable)'
+        );
+      } else {
+        showToast('Switch to 3D Mode to save live postcards! (+12 Fun)');
+      }
+    } else if (st.role === 'explorer') {
+      if (claimedSecrets.has(st.id)) {
+        playSfx('tap');
+        showToast('Secret crate already claimed!');
+      } else {
+        claimedSecrets.add(st.id);
+        money += 500;
+        fun = clampMeter(fun + 10, 0, 100);
+        objectivesDone += 1;
+        playSfx('success');
+        showToast('Secret trail bonus found! (+₹500, +10 Fun)');
+      }
+    } else if (st.role === 'navigator') {
+      fun = clampMeter(fun + 8, 0, 100);
+      friendship = clampMeter(friendship + 8, 0, 100);
+      objectivesDone += 1;
+      playSfx('pin');
+      showToast('Beacon lit — safe path marked for the team!');
+    } else if (st.role === 'leader') {
       friendship = clampMeter(friendship + 8, 0, 100);
       fun = clampMeter(fun + 5, 0, 100);
       objectivesDone += 1;
-      playSfx('success');
-      showToast('Leader pinned a scenic route! (+8 Friend, +5 Fun)');
-    } else if (activeStation.id === 'momo-stall') {
-      if (money < activeStation.cost) {
+      playSfx('pin');
+      showToast('Route pin dropped! (+8 Friend, +5 Fun)');
+    } else if (st.role === 'foodie') {
+      if (money < st.cost) {
         playSfx('warn');
-        showToast('Not enough money for momos!');
+        showToast('Not enough money for food!');
         return;
       }
-      money -= activeStation.cost;
+      money -= st.cost;
       fun = clampMeter(fun + 10, 0, 100);
       rendererHandle.refillStamina(18);
       objectivesDone += 1;
       playSfx('success');
-      showToast('Hot momos served! (-₹400, +18 Stamina, +10 Fun)');
-    } else if (activeStation.id === 'med-tent') {
-      if (money < activeStation.cost) {
+      showToast(`Served fresh food! (-₹${st.cost}, +18 Stamina)`);
+    } else if (st.role === 'health-guard') {
+      if (money < st.cost) {
         playSfx('warn');
-        showToast('Not enough money for ginger tea!');
+        showToast('Not enough money for first aid!');
         return;
       }
-      money -= activeStation.cost;
+      money -= st.cost;
       rendererHandle.refillStamina(28);
       objectivesDone += 1;
       playSfx('success');
-      showToast('Ginger tea & first aid! (-₹150, +28 Stamina)');
-    } else if (activeStation.id === 'departure-gate') {
+      showToast(`Team revived! (-₹${st.cost}, +28 Stamina)`);
+    } else if (st.id === 'departure-gate') {
       const avgStamina = Math.round(rendererHandle.getPlayer().stamina ?? 100);
       const res = calculateV2Score({
         money,
@@ -214,7 +369,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
         objectivesDone,
       });
       playSfx('finish');
-      showToast(`Day complete! Score ${res.score} — ${res.rating}`);
+      showToast(`Trip Score: ${res.score} — ${res.rating}!`);
     }
     refreshHud();
   }
@@ -245,13 +400,11 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     if (use2D) {
       rendererHandle = mountTopDownFallback({
         container: sceneLayer,
-        hub: darjeelingHub,
+        hub,
         initialRole: activeRole,
         onStationChange: (st) => {
           activeStation = st;
-          if (!st) {
-            closeVendorPanel();
-          }
+          if (!st) closeModal();
           refreshHud();
         },
       });
@@ -260,31 +413,26 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
       return;
     }
 
-    showToast('Loading 3D Darjeeling...');
+    showToast(`Loading ${hub.name}...`);
     try {
-      const { mountDarjeelingScene } = await import('../world3d/darjeelingScene.js');
-      if (!active) {
-        return;
-      }
+      const { mountWorldScene } = await import('../world3d/worldScene.js');
+      if (!active) return;
       const wantsDebug = new URLSearchParams(window.location.search).get('debug') === '1';
-      rendererHandle = mountDarjeelingScene({
+      rendererHandle = mountWorldScene({
         container: sceneLayer,
-        hub: darjeelingHub,
+        hub,
         initialRole: activeRole,
+        playerName: 'You',
         lowQuality: false,
         onStationChange: (st) => {
           activeStation = st;
-          if (!st) {
-            closeVendorPanel();
-          }
+          if (!st) closeModal();
           refreshHud();
         },
         onDebugStats: wantsDebug
           ? (stats) => {
               debugStats = `${stats.fps} FPS · ${stats.drawCalls} calls · ${stats.triangles} tris`;
-              if (debugEl) {
-                debugEl.textContent = debugStats;
-              }
+              if (debugEl) debugEl.textContent = debugStats;
             }
           : undefined,
         onContextLost: () => {
@@ -293,7 +441,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
           mountScene();
         },
       });
-      showToast('Walk with joystick / WASD. Drag sky to orbit!');
+      showToast(`${hub.name} — Secret: ${mission.text}`);
       syncInput();
       refreshHud();
     } catch {
@@ -331,22 +479,21 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
       use2D = !use2D;
       mountScene();
     });
-
     topRow.append(backBtn, moneyPill, modeBtn);
 
     const roleRow = document.createElement('div');
     roleRow.className = 'world-role-row';
-    for (const r of ROLE_SWITCH) {
+    for (const r of rolesV2) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = r.id === activeRole ? 'world-role-btn world-role-active' : 'world-role-btn';
-      btn.textContent = r.label;
+      btn.textContent = r.name;
       btn.addEventListener('click', () => {
         activeRole = r.id;
         rendererHandle?.setRole(activeRole);
         playSfx('tap');
         roleRow.querySelectorAll('button').forEach((el, idx) => {
-          el.classList.toggle('world-role-active', ROLE_SWITCH[idx].id === activeRole);
+          el.classList.toggle('world-role-active', rolesV2[idx].id === activeRole);
         });
       });
       roleRow.append(btn);
@@ -355,6 +502,21 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     staminaPill = document.createElement('span');
     staminaPill.className = 'world-stamina-pill';
     roleRow.append(staminaPill);
+
+    const emoteRow = document.createElement('div');
+    emoteRow.className = 'world-emote-row';
+    for (const em of QUICK_EMOTES) {
+      const eBtn = document.createElement('button');
+      eBtn.type = 'button';
+      eBtn.className = 'world-emote-btn';
+      eBtn.textContent = em;
+      eBtn.addEventListener('click', () => {
+        playSfx('pin');
+        rendererHandle?.showEmote?.(em);
+        showToast(`You: ${em}`);
+      });
+      emoteRow.append(eBtn);
+    }
 
     toastEl = document.createElement('div');
     toastEl.className = 'world-toast';
@@ -379,16 +541,26 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     actionBtn.addEventListener('click', handleAction);
 
     controlsRow.append(joystick, actionBtn);
-    wrap.append(topRow, roleRow, toastEl, debugEl, controlsRow);
+    wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, controlsRow);
     return wrap;
   }
 
-  async function start() {
+  async function start(options = {}) {
+    hub = HUB_BY_ID[options.hubId] ?? HUB_BY_ID.darjeeling;
+    difficulty = options.difficulty ?? 'normal';
+    activeRole = options.roleId ?? 'leader';
+    rng = createRng(`${hub.id}-${Date.now()}`);
+    startEcon = calculateStartingEconomy(hub.baseBudget, difficulty);
+    mission =
+      missionsData.find((m) => m.role === activeRole) ??
+      missionsData[Math.floor(rng.next() * missionsData.length)];
+
     active = true;
     money = startEcon.dayOneMoney;
     fun = 55;
     friendship = 68;
     objectivesDone = 0;
+    claimedSecrets = new Set();
     keysPressed = new Set();
     joyInput = { dx: 0, dz: 0 };
 
@@ -405,7 +577,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
 
   function stop() {
     active = false;
-    closeVendorPanel();
+    closeModal();
     if (staminaPoll) {
       clearInterval(staminaPoll);
       staminaPoll = null;
@@ -417,9 +589,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
       rendererHandle = null;
     }
     sceneLayer.classList.remove('scene-layer-active');
-    if (worldHudRoot?.parentNode) {
-      worldHudRoot.parentNode.removeChild(worldHudRoot);
-    }
+    if (worldHudRoot?.parentNode) worldHudRoot.parentNode.removeChild(worldHudRoot);
     worldHudRoot = null;
   }
 

@@ -1290,3 +1290,92 @@ button {
   border-radius: 1rem;
   box-shadow: 0 6px 18px rgba(15, 111, 134, 0.3);
 }
+
+/* v2 Full Game: Emotes, Negotiator Bar, Trip Album & 6-Biome Picker */
+.v2-picker-card,
+.album-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.world-emote-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.world-emote-btn {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background-color: rgba(24, 35, 45, 0.65);
+  color: #ffffff;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.haggle-track {
+  position: relative;
+  height: 1.75rem;
+  border-radius: 999px;
+  background-color: #fdecec;
+  border: 2px solid var(--color-border);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.haggle-sweet {
+  position: absolute;
+  left: 36%;
+  width: 28%;
+  top: 0;
+  bottom: 0;
+  background-color: #22c55e;
+  opacity: 0.75;
+}
+
+.haggle-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.45rem;
+  margin-left: -0.225rem;
+  background-color: #18232d;
+  border-radius: 999px;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.postcard-tile {
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+  overflow: hidden;
+  background-color: var(--color-surface-soft);
+}
+
+.postcard-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.postcard-caption {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+@media (min-width: 768px) {
+  .album-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

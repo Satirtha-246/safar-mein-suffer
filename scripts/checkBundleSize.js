@@ -23,7 +23,8 @@ function walk(dir) {
       const buf = fs.readFileSync(fullPath);
       const gz = zlib.gzipSync(buf);
       const rel = path.relative(DIST_DIR, fullPath);
-      const isLazy3D = rel.includes('darjeelingScene') || rel.includes('three');
+      const isLazy3D =
+        rel.includes('worldScene') || rel.includes('darjeelingScene') || rel.includes('three');
       if (isLazy3D) {
         lazy3dGzip += gz.length;
       } else {

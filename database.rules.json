@@ -38,6 +38,9 @@
             },
             "lastSeen": {
               ".validate": "newData.isNumber()"
+            },
+            "pos": {
+              ".validate": "newData.hasChildren(['x', 'z', 'yaw']) && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('yaw').isNumber() && newData.child('x').val() >= -60 && newData.child('x').val() <= 60 && newData.child('z').val() >= -60 && newData.child('z').val() <= 60"
             }
           }
         },

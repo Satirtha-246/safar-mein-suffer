@@ -92,6 +92,12 @@ export function toggleMute() {
 export function playSfx(kind) {
   if (kind === 'tap') {
     playTone(520, 0.07, 'sine', 0.05);
+  } else if (kind === 'pin') {
+    playTone(660, 0.09, 'sine', 0.07);
+    setTimeout(() => playTone(880, 0.12, 'sine', 0.07), 60);
+  } else if (kind === 'shutter') {
+    playTone(980, 0.04, 'square', 0.05);
+    setTimeout(() => playTone(420, 0.06, 'sine', 0.04), 45);
   } else if (kind === 'success') {
     playTone(587.33, 0.12, 'triangle', 0.08);
     setTimeout(() => playTone(783.99, 0.16, 'triangle', 0.08), 80);

@@ -331,6 +331,21 @@ export async function writePlayerRoles(code, assignedByUid) {
 }
 
 /**
+ * Broadcast quantized player coordinates for live 3D multiplayer sync (~8 Hz).
+ * @param {string} code
+ * @param {string} uid
+ * @param {{ x: number, z: number, yaw: number }} pos
+ */
+export async function updatePlayerTransform(code, uid, pos) {
+  const { db } = getFirebaseServices();
+  await set(ref(db, `rooms/${normalizeRoomCode(code)}/players/${uid}/pos`), {
+    x: Math.round(pos.x * 20) / 20,
+    z: Math.round(pos.z * 20) / 20,
+    yaw: Math.round(pos.yaw * 100) / 100,
+  });
+}
+
+/**
  * Listen to Firebase server clock offset so countdown timers stay synced across phones.
  * @param {(offsetMs: number) => void} callback
  * @returns {() => void}

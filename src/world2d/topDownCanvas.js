@@ -6,6 +6,11 @@ const ROLE_HEX = {
   cashier: '#0f766e',
   foodie: '#ea580c',
   'health-guard': '#dc2626',
+  negotiator: '#7c3aed',
+  'luggage-manager': '#0284c7',
+  photographer: '#db2777',
+  explorer: '#059669',
+  navigator: '#4f46e5',
 };
 
 /**

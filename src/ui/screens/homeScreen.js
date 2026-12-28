@@ -8,7 +8,8 @@
  *   onCreateRoom: (name: string) => void | Promise<void>,
  *   onJoinRoom: (code: string, name: string) => void | Promise<void>,
  *   onPlaySolo: () => void,
- *   onExplore3D?: () => void
+ *   onExplore3D?: () => void,
+ *   onOpenAlbum?: () => void
  * }} params
  * @returns {HTMLElement}
  */
@@ -21,6 +22,7 @@ export function renderHomeScreen({
   onJoinRoom,
   onPlaySolo,
   onExplore3D,
+  onOpenAlbum,
 }) {
   const card = document.createElement('section');
   card.className = 'card home-card';
@@ -111,9 +113,18 @@ export function renderHomeScreen({
     const exploreBtn = document.createElement('button');
     exploreBtn.type = 'button';
     exploreBtn.className = 'btn btn-accent-3d';
-    exploreBtn.textContent = 'Explore 3D Darjeeling (v2)';
+    exploreBtn.textContent = 'Play 3D Adventure (6 Biomes · 9 Roles)';
     exploreBtn.addEventListener('click', onExplore3D);
     card.append(exploreBtn);
+  }
+
+  if (onOpenAlbum) {
+    const albumBtn = document.createElement('button');
+    albumBtn.type = 'button';
+    albumBtn.className = 'btn btn-secondary';
+    albumBtn.textContent = 'Trip Album (Postcards)';
+    albumBtn.addEventListener('click', onOpenAlbum);
+    card.append(albumBtn);
   }
 
   card.append(soloBtn);

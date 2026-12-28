@@ -4,11 +4,19 @@ import { createCompassIcon, mountAppShell } from './app/shell.js';
 import { createSoloController } from './app/soloController.js';
 import { createWorldController } from './app/worldController.js';
 import { appStore } from './state/store.js';
+import { clearPostcards, listPostcards } from './storage/albumDb.js';
 import { playSfx, renderMuteButton } from './ui/audio.js';
+import { renderAlbumScreen } from './ui/screens/albumScreen.js';
 import { renderHomeScreen } from './ui/screens/homeScreen.js';
+import { renderV2PickerScreen } from './ui/screens/v2PickerScreen.js';
 
 const shell = mountAppShell(document.getElementById('app'));
 const router = createRouter();
+
+let pickerHubId = 'darjeeling';
+let pickerRoleId = 'leader';
+let pickerDifficulty = 'normal';
+let cachedPostcards = [];
 
 const topBar = (() => {
   const bar = document.createElement('header');
@@ -41,6 +49,11 @@ const world = shell
     })
   : null;
 
+async function openAlbum() {
+  cachedPostcards = await listPostcards();
+  router.setMode('album');
+}
+
 function renderApp() {
   if (!shell) return;
   const mode = router.getMode();
@@ -48,6 +61,61 @@ function renderApp() {
 
   if (mode === 'world3d') {
     shell.overlayLayer.replaceChildren();
+    return;
+  }
+  if (mode === 'picker') {
+    renderOverlay(shell.overlayLayer, [
+      renderV2PickerScreen({
+        selectedHubId: pickerHubId,
+        selectedRoleId: pickerRoleId,
+        difficulty: pickerDifficulty,
+        onSelectHub: (id) => {
+          playSfx('tap');
+          pickerHubId = id;
+          renderApp();
+        },
+        onSelectRole: (id) => {
+          playSfx('tap');
+          pickerRoleId = id;
+          renderApp();
+        },
+        onSelectDifficulty: (id) => {
+          playSfx('tap');
+          pickerDifficulty = id;
+          renderApp();
+        },
+        onLaunch: () => {
+          playSfx('success');
+          router.setMode('world3d');
+          world?.start({
+            hubId: pickerHubId,
+            roleId: pickerRoleId,
+            difficulty: pickerDifficulty,
+          });
+        },
+        onBack: () => {
+          playSfx('tap');
+          router.setMode('home');
+        },
+      }),
+    ]);
+    return;
+  }
+  if (mode === 'album') {
+    renderOverlay(shell.overlayLayer, [
+      renderAlbumScreen({
+        postcards: cachedPostcards,
+        onClear: async () => {
+          await clearPostcards();
+          cachedPostcards = [];
+          renderApp();
+        },
+        onBack: () => {
+          playSfx('tap');
+          router.setMode('home');
+        },
+      }),
+    ]);
     return;
   }
   if (mode === 'solo') {
@@ -67,9 +135,12 @@ function renderApp() {
         router.setMode('solo');
       },
       onExplore3D: () => {
-        playSfx('success');
-        router.setMode('world3d');
-        world?.start();
+        playSfx('tap');
+        router.setMode('picker');
+      },
+      onOpenAlbum: () => {
+        playSfx('tap');
+        openAlbum();
       },
     }),
   ]);
