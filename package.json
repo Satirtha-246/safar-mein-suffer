@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "validate:content": "node scripts/validateContent.js",
+    "check:size": "node scripts/checkBundleSize.js"
   },
   "engines": {
     "node": ">=22.12.0"

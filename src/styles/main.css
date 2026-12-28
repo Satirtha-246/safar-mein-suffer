@@ -1096,3 +1096,30 @@ button {
     transition: none;
   }
 }
+
+/* v2 Phase 1: Persistent 3-layer shell (#scene-layer, #hud-layer, #overlay-layer) */
+.app-shell {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.scene-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hud-layer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 40rem;
+}
+
+.overlay-layer {
+  position: relative;
+  z-index: 1;
+}
