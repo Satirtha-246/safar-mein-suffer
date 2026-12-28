@@ -3,6 +3,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { MOVEMENT_CONFIG } from '../game/constants.js';
 import { findNearestStation, stepPlayerMovement } from '../game/movement.js';
 import { disposeZoneAssetBundle, loadHdriSky, loadPbrPack } from './assetManager.js';
+import { playSfx, updateEngineSound } from '../ui/audio.js';
 import { createAtmosphericParticles, createVolumetricSunShafts } from './atmosphereFx.js';
 import { createGlbCharacterRig, ROLE_DEFAULT_CHARACTER } from './characterLoader.js';
 import { createThirdPersonCamera } from './cameraRig.js';
@@ -142,6 +143,43 @@ export function mountWorldScene({
   let eliminated = false;
   let activeDanger = null;
   let lastDangerPush = '';
+  let stepSoundAccum = 0;
+  let jumpQueued = false;
+  let skidCursor = 0;
+
+  // Lightweight pooled tire skid mark planes on hard braking / drifting!
+  const skidMax = 64;
+  const skidGeo = new THREE.PlaneGeometry(0.45, 0.9);
+  skidGeo.rotateX(-Math.PI / 2);
+  const skidMat = new THREE.MeshBasicMaterial({
+    color: 0x111827,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+  });
+  const skidMarks = new THREE.InstancedMesh(skidGeo, skidMat, skidMax);
+  skidMarks.count = 0;
+  skidMarks.frustumCulled = false;
+  const skidDummy = new THREE.Object3D();
+  scene.add(skidMarks);
+
+  function addSkidMark(x, y, z, yaw) {
+    skidDummy.position.set(x, y + 0.16, z);
+    skidDummy.rotation.set(0, yaw, 0);
+    skidDummy.scale.setScalar(1);
+    skidDummy.updateMatrix();
+    skidMarks.setMatrixAt(skidCursor, skidDummy.matrix);
+    skidCursor = (skidCursor + 1) % skidMax;
+    skidMarks.count = Math.min(skidMax, Math.max(skidMarks.count, skidCursor));
+    skidMarks.instanceMatrix.needsUpdate = true;
+  }
+
+  function smoothAngle(cur, target, alpha) {
+    const diff = ((target - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    return cur + diff * Math.min(1, alpha);
+  }
 
   let rawInput = { dx: 0, dz: 0, sprint: false };
   let activeStationId = null;
@@ -310,7 +348,7 @@ export function mountWorldScene({
 
     if (!eliminated) {
       if (activeVehicle && zone?.colliderGrid) {
-        // DRIVING MODE: steering, accel, brake, hill-climb torque, wheel spin & slope pitch!
+        // DRIVING MODE: real Kenney GLB wheels/fork steering, chassis suspension, drift skids, collision bounce!
         const throttle = -rawInput.dz;
         const steer = -rawInput.dx;
         const nextV = stepVehiclePhysics(
@@ -322,13 +360,23 @@ export function mountWorldScene({
           (vx, vz, r) => zone.colliderGrid.resolve(vx, vz, r)
         );
         activeVehicle.state = nextV;
-        activeVehicle.mesh.position.set(nextV.x, nextV.y, nextV.z);
-        activeVehicle.mesh.rotation.order = 'YXZ';
-        activeVehicle.mesh.rotation.y = nextV.yaw;
-        activeVehicle.mesh.rotation.x = -nextV.pitch * 0.65;
-        for (const w of activeVehicle.wheels) {
-          w.rotation.x += nextV.speed * dt * 2.1;
+        activeVehicle.controller?.updateVisuals?.(nextV, steer, dt);
+
+        if (nextV.drifting && !reducedMotion) {
+          const perpX = Math.cos(nextV.yaw) * (activeVehicle.type === 'bike' ? 0 : 0.78);
+          const perpZ = -Math.sin(nextV.yaw) * (activeVehicle.type === 'bike' ? 0 : 0.78);
+          addSkidMark(nextV.x + perpX, nextV.y, nextV.z + perpZ, nextV.yaw);
+          if (activeVehicle.type !== 'bike') {
+            addSkidMark(nextV.x - perpX, nextV.y, nextV.z - perpZ, nextV.yaw);
+          }
+          particles.spawnFootstep(nextV.x, nextV.y, nextV.z);
         }
+        if (nextV.collided) {
+          camRig.addShake(0.45);
+          playSfx('bump');
+        }
+        updateEngineSound(true, Math.abs(nextV.speed) * 3.6);
+
         player = {
           ...player,
           x: nextV.x,
@@ -336,9 +384,12 @@ export function mountWorldScene({
           z: nextV.z,
           yaw: nextV.yaw,
           speed: Math.abs(nextV.speed),
+          seated: true,
+          airborne: false,
         };
       } else {
-        // ON-FOOT MODE: camera-relative movement + slope-angle limit + gravity + O(1) collision!
+        updateEngineSound(false, 0);
+        // ON-FOOT MODE: camera-relative movement + smooth turn inertia + Jump + slope limit + gravity + stumble!
         const orbit = camRig.getOrbitYaw();
         const cos = Math.cos(orbit);
         const sin = Math.sin(orbit);
@@ -354,13 +405,22 @@ export function mountWorldScene({
 
         let rx = nextMove.x;
         let rz = nextMove.z;
+        let hitObstacle = false;
         if (zone?.colliderGrid) {
           const resolved = zone.colliderGrid.resolve(rx, rz, MOVEMENT_CONFIG.playerRadius);
+          if (Math.hypot(resolved.x - rx, resolved.z - rz) > 0.12 && nextMove.speed > 4.2) {
+            hitObstacle = true;
+          }
           rx = resolved.x;
           rz = resolved.z;
         }
+        if (hitObstacle) {
+          avatar.triggerStumble();
+          camRig.addShake(0.28);
+          playSfx('bump');
+        }
 
-        // Slope-angle climb limiter: prevent walking straight up vertical cliffs (> ~38 deg)!
+        // Slope-angle climb limiter (~38 deg max)
         const curH = activeHeightFn(player.x, player.z);
         const nxtH = activeHeightFn(rx, rz);
         const horizDist = Math.hypot(rx - player.x, rz - player.z);
@@ -376,14 +436,23 @@ export function mountWorldScene({
           rz = player.z;
         }
 
-        // True gravity grounding so stepping downhill glides smoothly without floating
+        // Gravity + Jump impulse!
         const targetY = Math.max(activeHeightFn(rx, rz), minGround);
         let ny = player.y ?? targetY;
         let nvy = player.vy ?? 0;
-        if (ny > targetY + 0.08) {
+        const grounded = ny <= targetY + 0.1 && nvy <= 0.1;
+
+        if (jumpQueued && grounded) {
+          nvy = 9.2;
+          playSfx('jump');
+        }
+        jumpQueued = false;
+
+        if (ny > targetY + 0.04 || nvy > 0) {
           nvy -= 24 * dt;
           ny += nvy * dt;
           if (ny <= targetY) {
+            if (nvy < -9) camRig.addShake(0.18);
             ny = targetY;
             nvy = 0;
           }
@@ -392,12 +461,28 @@ export function mountWorldScene({
           nvy = 0;
         }
 
+        const airborne = ny > targetY + 0.15;
+        const smoothYaw =
+          nextMove.speed > 0.25 ? smoothAngle(player.yaw, nextMove.yaw, dt * 12) : player.yaw;
+
+        // Footstep sound ticks synced to walk/run cadence!
+        if (!airborne && nextMove.speed > 0.6) {
+          stepSoundAccum += dt * (nextMove.speed > 5.5 ? 3.2 : 2.1);
+          if (stepSoundAccum >= 1) {
+            stepSoundAccum = 0;
+            playSfx('step');
+          }
+        }
+
         player = {
           ...nextMove,
           x: rx,
           z: rz,
           y: ny,
           vy: nvy,
+          yaw: smoothYaw,
+          seated: false,
+          airborne,
         };
       }
 
@@ -449,9 +534,20 @@ export function mountWorldScene({
       });
     }
 
-    avatar.setVisible(!activeVehicle);
+    // Keep avatar seated inside Bike or hidden cleanly inside SUV cabin!
+    if (activeVehicle) {
+      if (activeVehicle.spec.hideDriver) {
+        avatar.setVisible(false);
+      } else {
+        avatar.setVisible(true);
+        avatar.setSeatedMode(true);
+      }
+    } else {
+      avatar.setVisible(true);
+      avatar.setSeatedMode(false);
+    }
     avatar.update(player, dt, reducedMotion);
-    camRig.update(player, dt, false);
+    camRig.update(player, dt, false, { driving: Boolean(activeVehicle) });
     zone?.waterfallFx?.update?.(dt, timeSec);
 
     // Keep player-following crisp shadow frustum centered around player across 1.2 km world
@@ -607,15 +703,39 @@ export function mountWorldScene({
         stamina: Math.min(100, Math.max(0, (player.stamina ?? 100) + amount)),
       };
     },
+    jump() {
+      if (!activeVehicle) jumpQueued = true;
+    },
+    toggleLights() {
+      if (activeVehicle?.controller?.toggleHeadlights) {
+        return activeVehicle.controller.toggleHeadlights();
+      }
+      return false;
+    },
+    honk() {
+      if (activeVehicle) playSfx('horn');
+    },
     toggleVehicle(payRentFn) {
       if (activeVehicle) {
-        // Exit smoothly right beside the door
+        // Detach driver cleanly beside the driver-side door on exact terrain height!
+        if (avatar.group.parent !== scene) scene.add(avatar.group);
         const ex = activeVehicle.state.x + Math.cos(activeVehicle.state.yaw) * 2.8;
         const ez = activeVehicle.state.z - Math.sin(activeVehicle.state.yaw) * 2.8;
         activeVehicle.state.speed = 0;
+        activeVehicle.controller?.updateVisuals?.(activeVehicle.state, 0, 0.016);
         activeVehicle = null;
-        player = { ...player, x: ex, z: ez, y: activeHeightFn(ex, ez), vy: 0, speed: 0 };
+        updateEngineSound(false, 0);
+        avatar.setSeatedMode(false);
         avatar.setVisible(true);
+        player = {
+          ...player,
+          x: ex,
+          z: ez,
+          y: activeHeightFn(ex, ez),
+          vy: 0,
+          speed: 0,
+          seated: false,
+        };
         return { entered: false };
       }
       if (!zone?.vehicles) return { entered: false };
@@ -636,7 +756,16 @@ export function mountWorldScene({
         best.state.owned = true;
       }
       activeVehicle = best;
-      avatar.setVisible(false);
+      if (best.spec.hideDriver) {
+        avatar.setVisible(false);
+      } else {
+        // Seat player directly onto the motorcycle saddle in Sit / Drive pose!
+        best.mesh.add(avatar.group);
+        avatar.group.position.copy(best.spec.seatOffset);
+        avatar.group.rotation.set(0, 0, 0);
+        avatar.setSeatedMode(true);
+        avatar.setVisible(true);
+      }
       return { entered: true, name: best.spec.name };
     },
     respawn() {
@@ -644,7 +773,10 @@ export function mountWorldScene({
       activeDanger = null;
       dangerTimer = RESTRICTED_COUNTDOWN_SEC;
       lastDangerPush = '';
+      if (avatar.group.parent !== scene) scene.add(avatar.group);
       activeVehicle = null;
+      updateEngineSound(false, 0);
+      avatar.setSeatedMode(false);
       avatar.setVisible(true);
       const sx = zone?.spawn?.x ?? 0;
       const sz = zone?.spawn?.z ?? 20;
@@ -668,6 +800,7 @@ export function mountWorldScene({
     },
     dispose() {
       disposed = true;
+      updateEngineSound(false, 0);
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);

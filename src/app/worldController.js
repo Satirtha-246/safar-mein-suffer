@@ -499,7 +499,18 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
       return;
     }
     if (event.code === 'Space') {
-      handleAction();
+      if (activeStation) handleAction();
+      else rendererHandle?.jump?.();
+      return;
+    }
+    if (event.code === 'KeyL') {
+      const on = rendererHandle?.toggleLights?.();
+      playSfx('tap');
+      showToast(on ? 'Headlights ON' : 'Headlights OFF');
+      return;
+    }
+    if (event.code === 'KeyH') {
+      rendererHandle?.honk?.();
       return;
     }
     keysPressed.add(event.code);

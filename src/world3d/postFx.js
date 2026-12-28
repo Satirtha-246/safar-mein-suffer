@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const BIOME_GRADES = {
   darjeeling: {
@@ -134,6 +135,10 @@ export function createPostFxPipeline(renderer, scene, camera, biome, lowQuality)
   const grade = BIOME_GRADES[biome] ?? BIOME_GRADES.darjeeling;
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
+
+  // Subtle sunlight & street-lamp bloom (kept low so frame stays crisp!)
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(512, 288), 0.18, 0.38, 0.94);
+  composer.addPass(bloomPass);
 
   const gradePass = new ShaderPass(CinemaGradeAndBlurShader);
   gradePass.uniforms.uTint.value.set(...grade.tint);

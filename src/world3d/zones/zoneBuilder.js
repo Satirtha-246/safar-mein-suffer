@@ -1076,9 +1076,20 @@ async function buildRealDarjeelingZone({ cfg, terrainPbr, roadPbr, lowQuality, o
       id: `${type}-${vx}-${vz}`,
       type,
       mesh: built.group,
-      wheels: built.wheels,
+      controller: built,
       spec: built.spec,
-      state: { x: vx, y: vy, z: vz, yaw: vyaw, speed: 0, pitch: 0, owned },
+      state: {
+        x: vx,
+        y: vy,
+        z: vz,
+        yaw: vyaw,
+        speed: 0,
+        pitch: 0,
+        owned,
+        drifting: false,
+        collided: false,
+        accelDelta: 0,
+      },
     });
   }
 
