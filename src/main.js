@@ -1,5 +1,6 @@
 import darjeelingChallenges from './content/darjeeling.json' with { type: 'json' };
 import destinationsData from './content/destinations.json' with { type: 'json' };
+import minigamesData from './content/minigames.json' with { type: 'json' };
 import rolesData from './content/roles.json' with { type: 'json' };
 import {
   createRoom,
@@ -33,7 +34,11 @@ import {
   startJourney,
   triggerRolePower,
 } from './host/engine.js';
+import { renderBargainGame } from './minigames/bargain.js';
+import { renderPackingGame } from './minigames/packing.js';
+import { renderQuizGame } from './minigames/quiz.js';
 import { appStore } from './state/store.js';
+import { playSfx, renderMuteButton } from './ui/audio.js';
 import { renderChatBox } from './ui/components/chatBox.js';
 import { renderMetersBar } from './ui/components/metersBar.js';
 import { renderChallengeScreen } from './ui/screens/challengeScreen.js';
@@ -59,6 +64,88 @@ let countdownTimer = null;
 let hostLocking = false;
 
 let soloSession = createSoloIdleSession('normal', 1);
+
+/**
+ * Create a tiny inline compass SVG icon without innerHTML.
+ * @returns {SVGSVGElement}
+ */
+function createCompassIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('brand-icon');
+
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '12');
+  circle.setAttribute('cy', '12');
+  circle.setAttribute('r', '9');
+  circle.setAttribute('fill', 'none');
+  circle.setAttribute('stroke', 'currentColor');
+  circle.setAttribute('stroke-width', '2');
+
+  const needle = document.createElementNS(ns, 'polygon');
+  needle.setAttribute('points', '10,10 16,8 14,14 8,16');
+  needle.setAttribute('fill', 'currentColor');
+
+  svg.append(circle, needle);
+  return svg;
+}
+
+/**
+ * Create the compact top utility bar with brand icon and mute button.
+ * @returns {HTMLElement}
+ */
+function renderTopBar() {
+  const bar = document.createElement('header');
+  bar.className = 'top-utility-bar';
+
+  const brand = document.createElement('span');
+  brand.className = 'brand-label';
+  const text = document.createElement('span');
+  text.textContent = 'Safar-Mein-Suffer';
+  brand.append(createCompassIcon(), text);
+
+  bar.append(brand, renderMuteButton());
+  return bar;
+}
+
+/**
+ * Render the matching interactive mini-game for an afternoon challenge.
+ * @param {string} type
+ * @param {string} destinationId
+ * @param {number} maxBudget
+ * @param {(result: { id: string, label: string, effects: Record<string, number> }) => void} onComplete
+ * @returns {HTMLElement | null}
+ */
+function buildMinigameCard(type, destinationId, maxBudget, onComplete) {
+  const destKey = destinationId === 'goa' ? 'goa' : 'darjeeling';
+  const destName = destKey === 'goa' ? 'Goa' : 'Darjeeling';
+
+  if (type === 'packing') {
+    return renderPackingGame({
+      config: minigamesData.packing[destKey],
+      onComplete,
+    });
+  }
+  if (type === 'bargain') {
+    return renderBargainGame({
+      config: minigamesData.bargain[destKey],
+      maxBudget,
+      onComplete,
+    });
+  }
+  if (type === 'quiz') {
+    return renderQuizGame({
+      questions: minigamesData.quiz[destKey],
+      destinationName: destName,
+      onComplete,
+    });
+  }
+  return null;
+}
 
 /**
  * Create the initial idle state for the offline Darjeeling single-player mode.
@@ -89,6 +176,7 @@ function createSoloIdleSession(budgetMode, runCount) {
  * Start a solo 3-day Darjeeling trip.
  */
 function startSoloRun() {
+  playSfx('tap');
   const nextRun = soloSession.runCount;
   const assigned = assignRoles([SOLO_PLAYER_ID], 'auto', `darjeeling-${nextRun}`);
   const rng = createRng(`darjeeling-${nextRun}`);
@@ -118,13 +206,16 @@ function startSoloRun() {
 }
 
 /**
- * Apply the selected option in solo mode.
+ * Apply the selected option (or mini-game outcome) in solo mode.
  * @param {{ id: string, label: string, effects: Record<string, number> }} option
  */
 function handleSoloSelectOption(option) {
   if (!soloSession.currentChallenge || soloSession.selectedOption) {
     return;
   }
+
+  const funDelta = option.effects?.fun ?? 0;
+  playSfx(funDelta >= 0 ? 'success' : 'warn');
 
   soloSession.meters = applyEffects(soloSession.meters, option.effects);
   soloSession.selectedOption = option;
@@ -145,6 +236,7 @@ function handleSoloSelectOption(option) {
  */
 function handleSoloContinue() {
   if (needsRescue(soloSession.meters)) {
+    playSfx('warn');
     soloSession.endedEarlyReason =
       soloSession.meters.money <= 0 ? 'Your trip budget ran out.' : 'Your team ran out of energy.';
     soloSession.screen = 'report';
@@ -158,6 +250,7 @@ function handleSoloContinue() {
     totalDays: TOTAL_SOLO_DAYS,
   });
   if (next.done) {
+    playSfx('finish');
     soloSession.screen = 'report';
     renderApp();
     return;
@@ -170,11 +263,13 @@ function handleSoloContinue() {
   });
 
   if (!nextChallenge) {
+    playSfx('finish');
     soloSession.screen = 'report';
     renderApp();
     return;
   }
 
+  playSfx('tap');
   soloSession.day = next.day;
   soloSession.slot = next.slot;
   soloSession.currentChallenge = nextChallenge;
@@ -219,7 +314,6 @@ function ensureCountdownTimer() {
       badge.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
     }
 
-    // Host automatically resolves when countdown expires.
     if (appStore.isHost() && !hostLocking && Date.now() >= deadline) {
       const phase = state.room?.state?.phase;
       if (phase === 'discussion') {
@@ -265,7 +359,6 @@ function enterRoom(code, uid) {
         maybeTakeOverHost(code, room, uid).catch(() => {});
       }
 
-      // Host ends discussion early when all connected players are Ready.
       if (uid && room.meta?.hostId === uid && !hostLocking) {
         const players = Object.values(room.players ?? {});
         const connected = players.filter((p) => p.connected !== false);
@@ -291,6 +384,7 @@ function enterRoom(code, uid) {
  * Leave the current room and return home.
  */
 function leaveRoomToHome() {
+  playSfx('tap');
   detachRoomListener();
   appStore.clearRoom();
   mode = 'home';
@@ -308,8 +402,10 @@ async function handleCreateRoom(name) {
   renderApp();
   try {
     const { code, uid } = await createRoom(name);
+    playSfx('success');
     enterRoom(code, uid);
   } catch (error) {
+    playSfx('warn');
     appStore.setState({ error: error.message ?? 'Could not create room.' });
   } finally {
     busy = false;
@@ -330,8 +426,10 @@ async function handleJoinRoom(code, name) {
   renderApp();
   try {
     const result = await joinRoom(code, name);
+    playSfx('success');
     enterRoom(result.code, result.uid);
   } catch (error) {
+    playSfx('warn');
     appStore.setState({ error: error.message ?? 'Could not join room.' });
   } finally {
     busy = false;
@@ -382,10 +480,14 @@ function renderMultiplayer(layout) {
         isHost,
         onUpdateSettings: (patch) => updateSettings(roomCode, patch),
         onQuickStart: async () => {
+          playSfx('tap');
           await updateSettings(roomCode, DEFAULT_SETTINGS);
           await startDiscussion(roomCode, { ...room, settings: DEFAULT_SETTINGS });
         },
-        onStartDiscussion: () => startDiscussion(roomCode, room),
+        onStartDiscussion: () => {
+          playSfx('tap');
+          return startDiscussion(roomCode, room);
+        },
         onLeave: leaveRoomToHome,
       })
     );
@@ -400,11 +502,23 @@ function renderMultiplayer(layout) {
         isHost,
         destinations: destinationsData,
         roles: rolesData,
-        onVoteDestination: (destId) => submitVote(roomCode, 'destination', destId),
-        onPickRole: (roleId) => submitRolePick(roomCode, roleId),
-        onToggleReady: (ready) => setReady(roomCode, ready),
+        onVoteDestination: (destId) => {
+          playSfx('tap');
+          return submitVote(roomCode, 'destination', destId);
+        },
+        onPickRole: (roleId) => {
+          playSfx('tap');
+          return submitRolePick(roomCode, roleId);
+        },
+        onToggleReady: (ready) => {
+          playSfx('tap');
+          return setReady(roomCode, ready);
+        },
         onSendChat: (text) => sendChatMessage(roomCode, text),
-        onLockAndReveal: () => lockDiscussionAndReveal(roomCode, room),
+        onLockAndReveal: () => {
+          playSfx('success');
+          return lockDiscussionAndReveal(roomCode, room);
+        },
       })
     );
     return;
@@ -419,7 +533,10 @@ function renderMultiplayer(layout) {
         players,
         roles: rolesData,
         isHost,
-        onContinue: () => startJourney(roomCode, room),
+        onContinue: () => {
+          playSfx('tap');
+          return startJourney(roomCode, room);
+        },
       })
     );
     return;
@@ -436,7 +553,7 @@ function renderMultiplayer(layout) {
   if (phase === 'rescue') {
     const rescue = getRescueById(state.rescueId);
     const card = document.createElement('section');
-    card.className = 'card challenge-card';
+    card.className = 'card challenge-card anim-pop-in';
 
     const badge = document.createElement('span');
     badge.className = 'badge badge-mini';
@@ -456,7 +573,10 @@ function renderMultiplayer(layout) {
       btn.disabled = !isHost;
       btn.textContent = option.label;
       if (isHost) {
-        btn.addEventListener('click', () => resolveRescueChoice(roomCode, room, option));
+        btn.addEventListener('click', () => {
+          playSfx(option.pass ? 'success' : 'warn');
+          resolveRescueChoice(roomCode, room, option);
+        });
       }
       list.append(btn);
     }
@@ -504,13 +624,15 @@ function renderMultiplayer(layout) {
         roleName,
         meters,
         selectedOption: null,
-        onSelectOption: (option) => submitVote(roomCode, roundId, option.id),
+        onSelectOption: (option) => {
+          playSfx('tap');
+          return submitVote(roomCode, roundId, option.id);
+        },
         onContinue: () => resolveCurrentEvent(roomCode, room),
         isFinalStep: false,
       })
     );
 
-    // Role powers (once per day)
     const myRoleIds = Object.keys(me.roles ?? {});
     if (myRoleIds.length > 0 && isHost) {
       const powerBar = document.createElement('section');
@@ -532,7 +654,10 @@ function renderMultiplayer(layout) {
         pBtn.className = 'btn btn-secondary';
         pBtn.disabled = usedToday;
         pBtn.textContent = usedToday ? `${meta.label} (used)` : meta.label;
-        pBtn.addEventListener('click', () => triggerRolePower(roomCode, room, roleId));
+        pBtn.addEventListener('click', () => {
+          playSfx('success');
+          triggerRolePower(roomCode, room, roleId);
+        });
         powerRow.append(pBtn);
       }
 
@@ -545,7 +670,10 @@ function renderMultiplayer(layout) {
       resolveBtn.type = 'button';
       resolveBtn.className = 'btn btn-primary';
       resolveBtn.textContent = 'Lock votes & continue';
-      resolveBtn.addEventListener('click', () => resolveCurrentEvent(roomCode, room));
+      resolveBtn.addEventListener('click', () => {
+        playSfx('success');
+        resolveCurrentEvent(roomCode, room);
+      });
       layout.append(resolveBtn);
     }
 
@@ -563,7 +691,6 @@ function renderMultiplayer(layout) {
     return;
   }
 
-  // Report phase
   layout.append(
     renderReportScreen({
       meters,
@@ -585,6 +712,7 @@ function renderApp() {
 
   const layout = document.createElement('main');
   layout.className = 'game-layout';
+  layout.append(renderTopBar());
 
   if (mode === 'home') {
     layout.append(
@@ -596,6 +724,7 @@ function renderApp() {
         onCreateRoom: handleCreateRoom,
         onJoinRoom: handleJoinRoom,
         onPlaySolo: () => {
+          playSfx('tap');
           mode = 'solo';
           renderApp();
         },
@@ -611,6 +740,7 @@ function renderApp() {
         budgetMode: soloSession.budgetMode,
         roleNames,
         onBudgetChange: (budgetMode) => {
+          playSfx('tap');
           soloSession.budgetMode = budgetMode;
           renderApp();
         },
@@ -622,13 +752,14 @@ function renderApp() {
     backBtn.className = 'btn btn-ghost';
     backBtn.textContent = 'Back to Home';
     backBtn.addEventListener('click', () => {
+      playSfx('tap');
       mode = 'home';
       renderApp();
     });
     layout.append(backBtn);
   } else if (soloSession.screen === 'playing' && soloSession.currentChallenge) {
-    const activeRole =
-      roleById[soloSession.currentChallenge.role]?.name ?? soloSession.currentChallenge.role;
+    const challenge = soloSession.currentChallenge;
+    const activeRole = roleById[challenge.role]?.name ?? challenge.role;
     const isFinalStep =
       needsRescue(soloSession.meters) ||
       getNextStep({
@@ -637,21 +768,36 @@ function renderApp() {
         totalDays: TOTAL_SOLO_DAYS,
       }).done;
 
-    layout.append(
-      renderMetersBar(soloSession.meters, soloSession.startingBudget),
-      renderChallengeScreen({
-        day: soloSession.day,
-        totalDays: TOTAL_SOLO_DAYS,
-        slot: soloSession.slot,
-        challenge: soloSession.currentChallenge,
-        roleName: activeRole,
-        meters: soloSession.meters,
-        selectedOption: soloSession.selectedOption,
-        onSelectOption: handleSoloSelectOption,
-        onContinue: handleSoloContinue,
-        isFinalStep,
-      })
-    );
+    layout.append(renderMetersBar(soloSession.meters, soloSession.startingBudget));
+
+    const miniCard =
+      !soloSession.selectedOption && challenge.placeholderMinigame
+        ? buildMinigameCard(
+            challenge.placeholderMinigame,
+            'darjeeling',
+            soloSession.meters.money,
+            handleSoloSelectOption
+          )
+        : null;
+
+    if (miniCard) {
+      layout.append(miniCard);
+    } else {
+      layout.append(
+        renderChallengeScreen({
+          day: soloSession.day,
+          totalDays: TOTAL_SOLO_DAYS,
+          slot: soloSession.slot,
+          challenge,
+          roleName: activeRole,
+          meters: soloSession.meters,
+          selectedOption: soloSession.selectedOption,
+          onSelectOption: handleSoloSelectOption,
+          onContinue: handleSoloContinue,
+          isFinalStep,
+        })
+      );
+    }
   } else {
     layout.append(
       renderReportScreen({
@@ -660,6 +806,7 @@ function renderApp() {
         history: soloSession.history,
         endedEarlyReason: soloSession.endedEarlyReason,
         onPlayAgain: () => {
+          playSfx('tap');
           soloSession = createSoloIdleSession(soloSession.budgetMode, soloSession.runCount + 1);
           renderApp();
         },

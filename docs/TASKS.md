@@ -62,9 +62,9 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Packing mini-game
 - [x] Bargaining mini-game
 - [x] Destination quiz
-- [ ] Icons, illustrations and animations
+- [x] Icons, illustrations and animations
 - [x] Sounds with a mute button
-- [ ] Mobile layout fixes
+- [x] Mobile layout fixes
 
 ## Phase 5: Launch
 - [ ] Playtest with two friend groups; a full game must take 15–20 minutes
