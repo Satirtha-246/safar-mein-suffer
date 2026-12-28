@@ -1379,3 +1379,15 @@ button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.world-minimap {
+  position: fixed;
+  right: max(0.7rem, env(safe-area-inset-right));
+  bottom: max(5.2rem, env(safe-area-inset-bottom));
+  width: 6.25rem;
+  height: 6.25rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}

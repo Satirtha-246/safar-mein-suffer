@@ -11,6 +11,7 @@ import { createRng } from '../game/rng.js';
 import { savePostcard } from '../storage/albumDb.js';
 import { playSfx } from '../ui/audio.js';
 import { renderVirtualJoystick } from '../ui/components/joystick.js';
+import { createMinimap } from '../ui/components/minimap.js';
 import { mountTopDownFallback } from '../world2d/topDownCanvas.js';
 
 const QUICK_EMOTES = ['Hi!', 'Tea?', 'Help!', 'Scam!'];
@@ -61,6 +62,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let staminaPoll = null;
   let activeModal = null;
   let haggleRaf = 0;
+  let minimap = null;
 
   function syncInput() {
     if (!rendererHandle) return;
@@ -93,8 +95,10 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
       moneyPill.textContent = `₹${money.toLocaleString('en-IN')} · F:${fun} · Fr:${friendship}`;
     }
     if (staminaPill && rendererHandle) {
-      const stamina = Math.round(rendererHandle.getPlayer().stamina ?? 100);
+      const player = rendererHandle.getPlayer();
+      const stamina = Math.round(player.stamina ?? 100);
       staminaPill.textContent = `Stamina ${stamina}%`;
+      minimap?.update(player);
     }
     if (actionBtn) {
       if (activeStation) {
@@ -525,6 +529,8 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     debugEl = document.createElement('div');
     debugEl.className = 'world-debug';
 
+    minimap = createMinimap(hub);
+
     const controlsRow = document.createElement('div');
     controlsRow.className = 'world-controls-row';
 
@@ -541,7 +547,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     actionBtn.addEventListener('click', handleAction);
 
     controlsRow.append(joystick, actionBtn);
-    wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, controlsRow);
+    wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, minimap.el, controlsRow);
     return wrap;
   }
 

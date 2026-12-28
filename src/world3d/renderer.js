@@ -1,27 +1,33 @@
 import * as THREE from 'three';
 
 /**
- * Create a mobile-friendly Three.js WebGLRenderer with DPR cap, resize handling,
- * and webglcontextlost protection.
+ * Create a crisp, high-clarity Three.js WebGLRenderer with soft PCF shadows,
+ * anti-aliasing, DPR up to 2.0 (sharp on Retina/modern phones, capped to protect RAM),
+ * and webglcontextlost recovery.
  * @param {HTMLElement} container
  * @param {{ lowQuality?: boolean, onContextLost?: () => void }} [options={}]
  */
 export function createManagedRenderer(container, options = {}) {
-  const maxDpr = options.lowQuality ? 1 : 1.5;
+  const maxDpr = options.lowQuality ? 1 : 2;
   const renderer = new THREE.WebGLRenderer({
     antialias: !options.lowQuality,
-    powerPreference: 'default',
+    powerPreference: 'high-performance',
     alpha: false,
   });
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.08;
+
+  if (!options.lowQuality) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
 
   const canvas = renderer.domElement;
   canvas.className = 'world-canvas';
-  canvas.setAttribute('aria-label', '3D Darjeeling trip scene');
+  canvas.setAttribute('aria-label', '3D Safar-Mein-Suffer world scene');
   container.replaceChildren(canvas);
 
   function resize() {
@@ -33,9 +39,7 @@ export function createManagedRenderer(container, options = {}) {
 
   function handleContextLost(event) {
     event.preventDefault();
-    if (options.onContextLost) {
-      options.onContextLost();
-    }
+    options.onContextLost?.();
   }
 
   canvas.addEventListener('webglcontextlost', handleContextLost);
@@ -53,7 +57,7 @@ export function createManagedRenderer(container, options = {}) {
 }
 
 /**
- * Safely dispose geometries and materials across an entire Object3D hierarchy.
+ * Safely dispose geometries, materials, and textures across a Three.js hierarchy.
  * @param {THREE.Object3D} root
  */
 export function disposeSceneResources(root) {
@@ -62,10 +66,11 @@ export function disposeSceneResources(root) {
       obj.geometry.dispose();
     }
     if (obj.material) {
-      if (Array.isArray(obj.material)) {
-        obj.material.forEach((mat) => mat.dispose());
-      } else {
-        obj.material.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        mat.map?.dispose?.();
+        mat.bumpMap?.dispose?.();
+        mat.dispose?.();
       }
     }
   });

@@ -2,20 +2,22 @@ import * as THREE from 'three';
 import { findNearestStation } from '../game/movement.js';
 import { stepSimulation } from '../game/simulation.js';
 import { createAvatarRig } from './avatarRig.js';
-import {
-  addBiomeTrees,
-  addPrayerFlags,
-  buildHeroVehicle,
-  createWeatherSystem,
-} from './biomeBuilders.js';
+import { addPrayerFlags, createWeatherSystem } from './biomeBuilders.js';
 import { createThirdPersonCamera } from './cameraRig.js';
+import {
+  buildDetailedLandmark,
+  buildDetailedVehicle,
+  populateBigEnvironment,
+} from './detailedAssets.js';
+import { createPbrTexturePair, createRealisticSkyDome } from './pbrTextures.js';
 import { createManagedRenderer, disposeSceneResources } from './renderer.js';
-import { createGroundTexture, createSkyDome, createTextSprite } from './textures.js';
+import { buildBigTerrainMesh, buildCurvedRoads, getTerrainHeight } from './terrain.js';
+import { createTextSprite } from './textures.js';
 
 /**
- * Unified lazy-loaded 3D world engine for ALL 6 Indian destination hubs!
- * Supports live remote friends (interpolated), weather, signs, vehicles,
- * and PNG postcard snapshots for the Photographer Trip Album.
+ * Big, realistic-styled 3D world scene (340x340 m rolling terrain, smooth PBR textures,
+ * soft shadows, detailed multi-part vehicles & buildings, reflective water, weather FX).
+ * Zero giant downloads — ready to drop in external .glb models via gltfLoader.js!
  * @param {{
  *   container: HTMLElement,
  *   hub: Record<string, any>,
@@ -40,6 +42,7 @@ export function mountWorldScene({
   onContextLost,
 }) {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+  const biome = hub.biome ?? 'darjeeling';
 
   const {
     renderer,
@@ -52,152 +55,179 @@ export function mountWorldScene({
   const scene = new THREE.Scene();
   const fogHex = hub.weather?.fogColor ?? '#d7ebf2';
   scene.background = new THREE.Color(fogHex);
-  scene.fog = new THREE.FogExp2(fogHex, lowQuality ? 0.009 : 0.0115);
+  scene.fog = new THREE.FogExp2(fogHex, biome === 'goa' ? 0.0042 : 0.0052);
 
-  scene.add(createSkyDome(hub.weather?.skyTop, hub.weather?.skyBottom));
+  // Smooth sunlit sky gradient dome + glowing sun disc
+  scene.add(
+    createRealisticSkyDome(
+      hub.weather?.skyTop ?? '#4a90c2',
+      '#a8cde6',
+      hub.weather?.skyBottom ?? '#e9f2f7',
+      320
+    )
+  );
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(14, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false })
+  );
+  sunDisc.position.set(110, 125, -180);
+  scene.add(sunDisc);
+
   const camRig = createThirdPersonCamera(initialSize.aspect);
 
-  const hemiLight = new THREE.HemisphereLight(0xf8fbff, 0x5c6e59, 1.35);
-  const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.5);
-  sunLight.position.set(20, 30, 18);
+  // Balanced Hemisphere + Shadow-Casting Sun DirectionalLight
+  const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x566852, 1.15);
+  const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.85);
+  sunLight.position.set(42, 64, 34);
+  if (!lowQuality) {
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 180;
+    const d = 55;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+  }
   scene.add(hemiLight, sunLight);
 
-  const half = hub.halfExtent ?? 36;
-  const groundTex = createGroundTexture(hub.weather?.groundColor ?? '#7fb07d');
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(half * 2 + 8, half * 2 + 8),
-    new THREE.MeshStandardMaterial({ map: groundTex, flatShading: true })
+  // Smooth procedural PBR textures (256px seamless fBm + bump!)
+  const terrainPbr = createPbrTexturePair(
+    hub.weather?.groundColor ?? '#74a870',
+    biome === 'goa' ? '#d4b47c' : biome === 'kashmir' ? '#b8cde0' : '#4a754c',
+    'terrain',
+    22
   );
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  const roadPbr = createPbrTexturePair(hub.weather?.roadColor ?? '#8f8a80', '#5e5a54', 'stone', 2);
+  const roofPbr = createPbrTexturePair(
+    biome === 'kashmir' || biome === 'arunachal' ? '#8f2e24' : '#9c4a35',
+    '#5e271b',
+    'roof',
+    3
+  );
+  const woodPbr = createPbrTexturePair('#8c6239', '#5a3d22', 'wood', 2);
 
-  // Cross stone / sand pathways
-  const roadMat = new THREE.MeshStandardMaterial({
-    color: hub.weather?.roadColor ?? '#c9c2b2',
-    flatShading: true,
-  });
-  const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(5.6, half * 2 - 4), roadMat);
-  roadNS.rotation.x = -Math.PI / 2;
-  roadNS.position.y = 0.016;
-  const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 - 12, 4.8), roadMat);
-  roadEW.rotation.x = -Math.PI / 2;
-  roadEW.position.set(0, 0.019, -4);
-  scene.add(roadNS, roadEW);
-
-  // Mountain / ocean backdrop per biome
-  if (hub.biome === 'goa') {
-    const ocean = new THREE.Mesh(
-      new THREE.PlaneGeometry(240, 80),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, flatShading: true })
-    );
-    ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, -0.05, -half - 34);
-    scene.add(ocean);
-  } else {
-    const peakColor = hub.biome === 'kashmir' || hub.biome === 'himachal' ? 0xeaf4fc : 0xc8e1ef;
-    const peakMat = new THREE.MeshStandardMaterial({ color: peakColor, flatShading: true });
-    for (const [px, pz, r, h] of [
-      [-36, -64, 24, 30],
-      [-8, -72, 28, 40],
-      [24, -66, 26, 33],
-      [48, -62, 20, 24],
-    ]) {
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), peakMat);
-      peak.position.set(px, h / 2 - 2, pz);
-      scene.add(peak);
-    }
+  // HUGE 340x340 m rolling terrain + curved stone roads
+  scene.add(buildBigTerrainMesh(biome, terrainPbr));
+  for (const road of buildCurvedRoads(biome, roadPbr)) {
+    scene.add(road);
   }
 
-  addBiomeTrees(scene, hub.weather?.accentTree ?? 'pine', half, lowQuality);
-  if (hub.biome === 'darjeeling' || hub.biome === 'himachal' || hub.biome === 'arunachal') {
+  // Animated reflective water plane for coastal/lake biomes!
+  let waterMesh = null;
+  if (biome === 'goa' || biome === 'kerala' || biome === 'kashmir') {
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: biome === 'goa' ? 0x0ea5e9 : biome === 'kerala' ? 0x168080 : 0x1e5c8a,
+      roughness: 0.14,
+      metalness: 0.58,
+      transparent: true,
+      opacity: 0.88,
+    });
+    waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 180, 16, 8), waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.set(0, biome === 'goa' ? -0.35 : -0.9, -125);
+    scene.add(waterMesh);
+  }
+
+  // Big surrounding forests, boulders, and road lamps
+  populateBigEnvironment(scene, biome, hub.weather?.accentTree ?? 'pine', lowQuality);
+  if (biome === 'darjeeling' || biome === 'himachal' || biome === 'arunachal') {
     addPrayerFlags(scene);
   }
 
-  // Hero vehicle parked near station hub
-  const heroVehicle = buildHeroVehicle(hub.weather?.vehicle ?? 'toy-train');
-  heroVehicle.position.set(-14, 0, 12.5);
-  scene.add(heroVehicle);
+  // Detailed hero vehicle parked near station hub (grounded to terrain!)
+  const vehicle = buildDetailedVehicle(hub.weather?.vehicle ?? 'toy-train');
+  const vx = -14;
+  const vz = 12.5;
+  vehicle.position.set(vx, getTerrainHeight(vx, vz, biome), vz);
+  scene.add(vehicle);
 
-  // Landmarks / collision obstacles
+  // Detailed multi-part landmarks grounded on exact terrain height
   for (const obs of hub.obstacles ?? []) {
-    const mat = new THREE.MeshStandardMaterial({
-      color: obs.color ?? '#d9cbb8',
-      flatShading: true,
-    });
-    let mesh;
-    if (obs.kind === 'tower') {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(obs.radius * 1.6, 8.5, obs.radius * 1.6), mat);
-      mesh.position.set(obs.x, 4.25, obs.z);
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(obs.radius * 1.5, 2.6, 4),
-        new THREE.MeshStandardMaterial({ color: 0x991b1b, flatShading: true })
-      );
-      roof.position.set(obs.x, 9.8, obs.z);
-      roof.rotation.y = Math.PI / 4;
-      scene.add(roof);
-    } else if (obs.kind === 'arch') {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(obs.radius * 2.2, 6.2, 1.4), mat);
-      mesh.position.set(obs.x, 3.1, obs.z);
-    } else if (obs.kind === 'planter') {
-      mesh = new THREE.Mesh(new THREE.CylinderGeometry(obs.radius, obs.radius * 1.1, 1.0, 8), mat);
-      mesh.position.set(obs.x, 0.5, obs.z);
-    } else {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(obs.radius * 1.8, 3.6, obs.radius * 1.4), mat);
-      mesh.position.set(obs.x, 1.8, obs.z);
-    }
-    scene.add(mesh);
+    const landmark = buildDetailedLandmark(obs, roofPbr, woodPbr);
+    landmark.position.set(obs.x, getTerrainHeight(obs.x, obs.z, biome), obs.z);
+    scene.add(landmark);
   }
 
-  // Stations with glowing rings, beacons, and readable sign sprites
+  // Interactive role stations with crisp pillars, glowing rings & clear signs
   const stationVisuals = [];
   for (const station of hub.stations ?? []) {
+    const sy = getTerrainHeight(station.x, station.z, biome);
     const color = new THREE.Color(station.color ?? '#0f6f86');
-    const kiosk = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 2.0, 1.6),
-      new THREE.MeshStandardMaterial({ color, flatShading: true })
+
+    const kiosk = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.3, 0.35, 16),
+      new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 })
     );
-    kiosk.position.set(station.x, 1.0, station.z);
+    base.position.y = 0.175;
+    const stand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.92, 1.85, 16),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.12 })
+    );
+    stand.position.y = 1.25;
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(1.55, 0.95, 16),
+      new THREE.MeshStandardMaterial({ map: roofPbr.map, roughness: 0.6 })
+    );
+    canopy.position.y = 2.65;
+    kiosk.add(base, stand, canopy);
+    kiosk.position.set(station.x, sy, station.z);
+    kiosk.traverse((c) => {
+      if (c.isMesh) {
+        c.castShadow = true;
+        c.receiveShadow = true;
+      }
+    });
     scene.add(kiosk);
 
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(station.radius, station.radius + 0.38, 28),
+      new THREE.RingGeometry(station.radius, station.radius + 0.4, 36),
       new THREE.MeshBasicMaterial({
         color,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
       })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(station.x, 0.04, station.z);
+    ring.position.set(station.x, sy + 0.08, station.z);
     scene.add(ring);
 
     const beacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45, 0),
-      new THREE.MeshBasicMaterial({ color })
+      new THREE.OctahedronGeometry(0.42, 1),
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+      })
     );
-    beacon.position.set(station.x, 3.0, station.z);
+    beacon.position.set(station.x, sy + 3.7, station.z);
     scene.add(beacon);
 
-    const sign = createTextSprite(station.label, 'rgba(24,35,45,0.84)', '#ffffff');
-    sign.position.set(station.x, 4.15, station.z);
+    const sign = createTextSprite(station.label, 'rgba(20,30,40,0.88)', '#ffffff');
+    sign.position.set(station.x, sy + 4.9, station.z);
     scene.add(sign);
 
-    stationVisuals.push({ ring, beacon, station });
+    stationVisuals.push({ ring, beacon, station, baseY: sy + 3.7 });
   }
 
-  const weather = createWeatherSystem(scene, hub.weather?.type ?? 'fog', half, lowQuality);
+  const weather = createWeatherSystem(scene, hub.weather?.type ?? 'fog', 56, lowQuality);
   const avatar = createAvatarRig(initialRole, playerName);
   scene.add(avatar.group);
 
-  /** @type {Map<string, { rig: ReturnType<typeof createAvatarRig>, target: { x: number, z: number, yaw: number }, current: { x: number, z: number, yaw: number, speed: number } }>} */
   const remotes = new Map();
+  // Walkable playable radius expanded to 108x108 m (halfExtent 54)!
+  const playableHalf = 54;
 
   let simState = {
     phase: 'day_active',
     difficulty: 'normal',
     clockRemainingMs: 180_000,
-    halfExtent: half,
+    halfExtent: playableHalf,
     obstacles: hub.obstacles ?? [],
     players: {
       local: {
@@ -241,7 +271,9 @@ export function mountWorldScene({
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('resize', onResize);
-  camRig.update(simState.players.local, 0.016, true);
+
+  const startY = getTerrainHeight(simState.players.local.x, simState.players.local.z, biome);
+  camRig.update({ ...simState.players.local, y: startY }, 0.016, true);
 
   function tick(now) {
     if (disposed) return;
@@ -260,15 +292,23 @@ export function mountWorldScene({
       dt
     );
     const player = simState.players.local;
-    avatar.update(player, dt, reducedMotion);
-    camRig.update(player, dt, false);
+    const py = getTerrainHeight(player.x, player.z, biome);
+    const groundedPlayer = { ...player, y: py };
 
-    // Smoothly interpolate remote friends
+    avatar.update(groundedPlayer, dt, reducedMotion);
+    camRig.update(groundedPlayer, dt, false);
+
+    // Subtle animated water shimmer
+    if (waterMesh && !reducedMotion) {
+      waterMesh.position.y = (biome === 'goa' ? -0.35 : -0.9) + Math.sin(now * 0.0018) * 0.08;
+    }
+
     for (const remote of remotes.values()) {
       const prevX = remote.current.x;
       const prevZ = remote.current.z;
       remote.current.x += (remote.target.x - remote.current.x) * Math.min(1, dt * 8);
       remote.current.z += (remote.target.z - remote.current.z) * Math.min(1, dt * 8);
+      remote.current.y = getTerrainHeight(remote.current.x, remote.current.z, biome);
       remote.current.yaw = remote.target.yaw;
       remote.current.speed = Math.hypot(remote.current.x - prevX, remote.current.z - prevZ) / dt;
       remote.rig.update(remote.current, dt, reducedMotion);
@@ -277,7 +317,8 @@ export function mountWorldScene({
     const t = now * 0.002;
     for (const vis of stationVisuals) {
       vis.beacon.rotation.y = t;
-      vis.beacon.position.y = 3.0 + (reducedMotion ? 0 : Math.sin(t * 2 + vis.station.x) * 0.22);
+      vis.beacon.position.y =
+        vis.baseY + (reducedMotion ? 0 : Math.sin(t * 2 + vis.station.x) * 0.25);
     }
     weather.update(dt);
 
@@ -335,7 +376,7 @@ export function mountWorldScene({
           entry = {
             rig,
             target: { x: info.pos.x, z: info.pos.z, yaw: info.pos.yaw ?? 0 },
-            current: { x: info.pos.x, z: info.pos.z, yaw: info.pos.yaw ?? 0, speed: 0 },
+            current: { x: info.pos.x, z: info.pos.z, y: 0, yaw: info.pos.yaw ?? 0, speed: 0 },
           };
           remotes.set(uid, entry);
         } else {
@@ -354,7 +395,7 @@ export function mountWorldScene({
     capturePostcard() {
       renderer.render(scene, camRig.camera);
       try {
-        return canvas.toDataURL('image/jpeg', 0.72);
+        return canvas.toDataURL('image/jpeg', 0.8);
       } catch {
         return null;
       }
@@ -376,7 +417,14 @@ export function mountWorldScene({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
-      groundTex.dispose();
+      terrainPbr.map.dispose();
+      terrainPbr.bumpMap.dispose();
+      roadPbr.map.dispose();
+      roadPbr.bumpMap.dispose();
+      roofPbr.map.dispose();
+      roofPbr.bumpMap.dispose();
+      woodPbr.map.dispose();
+      woodPbr.bumpMap.dispose();
       disposeSceneResources(scene);
       disposeRenderer();
     },

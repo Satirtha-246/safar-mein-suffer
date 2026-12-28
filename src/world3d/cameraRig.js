@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 
 /**
- * Portrait-friendly third-person follow camera with smooth damping
- * and optional horizontal drag orbit (keeps both avatar and nearby stations in view).
+ * Portrait-friendly third-person follow camera for big rolling 3D terrain.
+ * Extended far plane (480) shows distant mountain valleys & oceans crisply.
  * @param {number} aspect
  */
 export function createThirdPersonCamera(aspect) {
-  const camera = new THREE.PerspectiveCamera(52, aspect, 0.5, 160);
+  const camera = new THREE.PerspectiveCamera(54, aspect, 0.5, 480);
   let orbitYaw = 0;
-  const targetPos = new THREE.Vector3();
   const desiredPos = new THREE.Vector3();
   const lookAtPos = new THREE.Vector3();
 
@@ -26,21 +25,20 @@ export function createThirdPersonCamera(aspect) {
   }
 
   /**
-   * Smoothly follow the player from above and behind.
-   * Pulls slightly higher/further on narrow portrait phone screens for readability.
-   * @param {{ x: number, z: number }} player
+   * Smoothly follow the player across rolling terrain height (y).
+   * @param {{ x: number, y?: number, z: number }} player
    * @param {number} dt
    * @param {boolean} instant
    */
   function update(player, dt, instant = false) {
     const isPortrait = camera.aspect < 0.85;
-    const distance = isPortrait ? 13.5 : 10.5;
-    const height = isPortrait ? 10.2 : 7.8;
+    const distance = isPortrait ? 14.5 : 11.2;
+    const height = isPortrait ? 9.8 : 7.4;
+    const py = player.y ?? 0;
 
-    targetPos.set(player.x, 0, player.z);
     desiredPos.set(
       player.x + Math.sin(orbitYaw) * distance,
-      height,
+      py + height,
       player.z + Math.cos(orbitYaw) * distance
     );
 
@@ -51,7 +49,7 @@ export function createThirdPersonCamera(aspect) {
       camera.position.lerp(desiredPos, alpha);
     }
 
-    lookAtPos.set(targetPos.x, 1.3, targetPos.z - (isPortrait ? 0.8 : 0.4));
+    lookAtPos.set(player.x, py + 1.5, player.z - (isPortrait ? 1.0 : 0.5));
     camera.lookAt(lookAtPos);
   }
 
