@@ -1,0 +1,151 @@
+{
+  "id": "goa",
+  "name": "Goa Beach Strip",
+  "biome": "goa",
+  "baseBudget": 18000,
+  "halfExtent": 36,
+  "spawn": { "x": 0, "z": 16 },
+  "weather": {
+    "type": "uv",
+    "fogColor": "#f7ebd2",
+    "skyTop": "#3aa6db",
+    "skyBottom": "#ffecd2",
+    "groundColor": "#ecd49e",
+    "roadColor": "#b8a88b",
+    "accentTree": "palm",
+    "vehicle": "scooter"
+  },
+  "obstacles": [
+    { "id": "old-goa-arch", "kind": "arch", "x": 0, "z": -10, "radius": 2.8, "color": "#f4ede0" },
+    {
+      "id": "beach-shack-hq",
+      "kind": "house",
+      "x": -18,
+      "z": 10,
+      "radius": 3.8,
+      "color": "#e05a47"
+    },
+    {
+      "id": "scooter-yard",
+      "kind": "station",
+      "x": 18,
+      "z": 16,
+      "radius": 3.8,
+      "color": "#268599"
+    },
+    { "id": "palm-island", "kind": "planter", "x": 10, "z": -14, "radius": 2.0, "color": "#58a15d" }
+  ],
+  "stations": [
+    {
+      "id": "map-board",
+      "role": "leader",
+      "label": "Beach Map",
+      "actionLabel": "Pin Sunset Spot (+8 Fr)",
+      "color": "#eab308",
+      "x": 0,
+      "z": 7,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "market-stall",
+      "role": "cashier",
+      "label": "Flea Market Bill",
+      "actionLabel": "Inspect Bill",
+      "color": "#0f766e",
+      "x": -14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 1000,
+      "scamChance": 0.5
+    },
+    {
+      "id": "shack-kitchen",
+      "role": "foodie",
+      "label": "Beach Shack Kitchen",
+      "actionLabel": "Serve Goan Thali (+18 St)",
+      "color": "#ea580c",
+      "x": 14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 600
+    },
+    {
+      "id": "coconut-tent",
+      "role": "health-guard",
+      "label": "Coconut & Hydration",
+      "actionLabel": "Hydrate Team (+28 St)",
+      "color": "#dc2626",
+      "x": 15,
+      "z": 12,
+      "radius": 1.9,
+      "cost": 200
+    },
+    {
+      "id": "scooter-deal",
+      "role": "negotiator",
+      "label": "Scooter Rental Desk",
+      "actionLabel": "Haggle Scooter Rate",
+      "color": "#7c3aed",
+      "x": -14,
+      "z": 15,
+      "radius": 1.9,
+      "cost": 900
+    },
+    {
+      "id": "luggage-rack",
+      "role": "luggage-manager",
+      "label": "Scooter Cargo Rack",
+      "actionLabel": "Strap Bags Tight",
+      "color": "#0284c7",
+      "x": 5,
+      "z": 16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "photo-point",
+      "role": "photographer",
+      "label": "Arch Selfie Spot",
+      "actionLabel": "Snap Postcard (+12 Fun)",
+      "color": "#db2777",
+      "x": -8,
+      "z": -16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "secret-cove",
+      "role": "explorer",
+      "label": "Hidden Cove Trail",
+      "actionLabel": "Open Secret Crate (+₹500)",
+      "color": "#059669",
+      "x": 22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "signal-sign",
+      "role": "navigator",
+      "label": "Coast Signpost",
+      "actionLabel": "Clear Traffic Route",
+      "color": "#4f46e5",
+      "x": -22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "departure-gate",
+      "role": "any",
+      "label": "Sunset Departure Pier",
+      "actionLabel": "Finish Day & Score",
+      "color": "#2563eb",
+      "x": 0,
+      "z": -24,
+      "radius": 2.4,
+      "cost": 0
+    }
+  ]
+}

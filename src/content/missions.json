@@ -1,0 +1,43 @@
+[
+  {
+    "id": "mission-bill-hawk",
+    "role": "cashier",
+    "text": "Inspect and veto or discount at least 1 stall bill."
+  },
+  {
+    "id": "mission-momo-hero",
+    "role": "foodie",
+    "text": "Serve snacks before your stamina drops below 40%."
+  },
+  {
+    "id": "mission-snap-master",
+    "role": "photographer",
+    "text": "Capture a real 3D postcard for the Trip Album."
+  },
+  {
+    "id": "mission-bag-boss",
+    "role": "luggage-manager",
+    "text": "Lock the vehicle cargo rack safely."
+  },
+  {
+    "id": "mission-secret-finder",
+    "role": "explorer",
+    "text": "Discover the hidden bonus spot off the main path."
+  },
+  {
+    "id": "mission-clear-sky",
+    "role": "navigator",
+    "text": "Light the ridge compass beacon to guide the team."
+  },
+  {
+    "id": "mission-deal-maker",
+    "role": "negotiator",
+    "text": "Win a sweet-spot haggle at the transport desk."
+  },
+  {
+    "id": "mission-team-doctor",
+    "role": "health-guard",
+    "text": "Brew warm tea or first aid for the group."
+  },
+  { "id": "mission-route-lead", "role": "leader", "text": "Drop a route pin at the map board." }
+]
