@@ -59,9 +59,9 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [ ] Test with 4 real phones
 
 ## Phase 4: Mini-games and polish
-- [ ] Packing mini-game
-- [ ] Bargaining mini-game
-- [ ] Destination quiz
+- [x] Packing mini-game
+- [x] Bargaining mini-game
+- [x] Destination quiz
 - [ ] Icons, illustrations and animations
 - [ ] Sounds with a mute button
 - [ ] Mobile layout fixes
