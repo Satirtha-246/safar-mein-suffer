@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { normalizeBoneName } from '../src/world3d/characterLoader.js';
 import {
   DARJEELING_LANDMARKS,
   getDarjeelingRealHeight,
@@ -68,5 +72,33 @@ describe('Real-world Darjeeling map, vehicles & restricted areas', () => {
     expect(checkRestrictedArea({ x: 590, y: 20, z: 0 }, DARJEELING_RESTRICTED_ZONES)?.id).toBe(
       'out-of-bounds'
     );
+  });
+
+  it('resolves all GLTFLoader-sanitized limb bones across all 6 character GLBs', () => {
+    const required = [
+      'UpperArm.L',
+      'UpperArm.R',
+      'LowerArm.L',
+      'LowerArm.R',
+      'UpperLeg.L',
+      'UpperLeg.R',
+      'LowerLeg.L',
+      'LowerLeg.R',
+      'Torso',
+      'Head',
+    ];
+    for (const cid of ['boy_1', 'boy_2', 'boy_3', 'girl_1', 'girl_2', 'girl_3']) {
+      const buf = fs.readFileSync(path.resolve('public/assets/characters', `${cid}.glb`));
+      const clen = buf.readUInt32LE(12);
+      const gltf = JSON.parse(buf.subarray(20, 20 + clen).toString('utf8'));
+      const keys = new Set(
+        gltf.nodes.map((n) =>
+          normalizeBoneName(THREE.PropertyBinding.sanitizeNodeName(n.name ?? ''))
+        )
+      );
+      for (const bone of required) {
+        expect(keys.has(normalizeBoneName(bone)), `${cid} missing ${bone}`).toBe(true);
+      }
+    }
   });
 });

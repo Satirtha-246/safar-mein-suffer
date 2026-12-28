@@ -86,13 +86,27 @@ function findClip(clips, patterns) {
 }
 
 /**
+ * Normalize bone names so Blender dot names ("UpperArm.L") and GLTFLoader sanitized
+ * names ("UpperArmL") ALWAYS resolve to the exact same key!
+ * @param {string} name
+ * @returns {string}
+ */
+export function normalizeBoneName(name) {
+  return String(name ?? '')
+    .replace(/[^a-z0-9]/gi, '')
+    .toLowerCase();
+}
+
+/**
  * Dynamically measure the live vector from UpperArm -> Hand in root/world space
  * and compute the exact rotation to bring arms DOWN cleanly along the body sides!
  * Makes a stuck T-pose mathematically impossible on ANY humanoid rig!
  */
 function relaxArmsFromTPose(root, byName, sideLabel, signX) {
-  const upper = byName[`UpperArm.${sideLabel}`];
-  const hand = byName[`Hand.${sideLabel}`] ?? byName[`LowerArm.${sideLabel}`];
+  const upper = byName[normalizeBoneName(`UpperArm.${sideLabel}`)];
+  const hand =
+    byName[normalizeBoneName(`Hand.${sideLabel}`)] ??
+    byName[normalizeBoneName(`LowerArm.${sideLabel}`)];
   if (!upper || !hand) return;
 
   root.updateMatrixWorld(true);
@@ -104,15 +118,16 @@ function relaxArmsFromTPose(root, byName, sideLabel, signX) {
   hand.getWorldPosition(pHand);
 
   const curDir = pHand.sub(pUpper).applyQuaternion(rootQuatInv).normalize();
-  // Only adjust if arms are sticking out horizontally (> 35 degrees away from vertical)
-  if (curDir.y > -0.82) {
-    const desiredDir = new THREE.Vector3(signX * 0.16, -0.985, 0.04).normalize();
+  // Only adjust if arms are sticking out away from vertical (> ~32 deg)
+  if (curDir.y > -0.84) {
+    // Use actual arm side sign from the rig so arms never cross into the torso!
+    const actualSign = Math.abs(curDir.x) > 0.05 ? Math.sign(curDir.x) : signX;
+    const desiredDir = new THREE.Vector3(actualSign * 0.14, -0.99, 0.04).normalize();
     const worldFix = new THREE.Quaternion().setFromUnitVectors(curDir, desiredDir);
     const parentWorld = new THREE.Quaternion();
     upper.parent.getWorldQuaternion(parentWorld);
     const rootWorld = new THREE.Quaternion();
     root.getWorldQuaternion(rootWorld);
-    // Apply world-space correction cleanly into bone local space
     const curLocal = upper.quaternion.clone();
     const newParentInv = parentWorld.clone().invert();
     const fixInWorld = rootWorld.clone().multiply(worldFix).multiply(rootWorld.clone().invert());
@@ -124,24 +139,27 @@ function relaxArmsFromTPose(root, byName, sideLabel, signX) {
 }
 
 /**
- * Build bone lookup map + RELAXED rest quaternions + inverse parent world quaternions.
- * Runs relaxArmsFromTPose() FIRST so Idle rest pose ALWAYS has arms naturally lowered!
+ * Build bone lookup map using sanitized/normalized keys so Three.js GLTFLoader's
+ * dot-stripping (UpperArm.L -> UpperArmL) NEVER breaks animations!
  */
 function buildBoneRig(root) {
   root.updateMatrixWorld(true);
   const byName = {};
   root.traverse((obj) => {
+    const key = normalizeBoneName(obj.name);
     if (
       obj.isBone ||
-      obj.name.includes('Arm') ||
-      obj.name.includes('Hand') ||
-      obj.name.includes('Leg') ||
-      obj.name.includes('Foot') ||
-      obj.name === 'Torso' ||
-      obj.name === 'Head' ||
-      obj.name === 'Hips'
+      key.includes('arm') ||
+      key.includes('hand') ||
+      key.includes('leg') ||
+      key.includes('foot') ||
+      key === 'torso' ||
+      key === 'chest' ||
+      key === 'abdomen' ||
+      key === 'head' ||
+      key === 'hips'
     ) {
-      byName[obj.name] = obj;
+      byName[key] = obj;
     }
   });
 
@@ -152,13 +170,13 @@ function buildBoneRig(root) {
   const restQuat = {};
   const restParentWorldInv = {};
   const tmpW = new THREE.Quaternion();
-  for (const [name, obj] of Object.entries(byName)) {
-    restQuat[name] = obj.quaternion.clone();
+  for (const [key, obj] of Object.entries(byName)) {
+    restQuat[key] = obj.quaternion.clone();
     if (obj.parent) {
       obj.parent.getWorldQuaternion(tmpW);
-      restParentWorldInv[name] = tmpW.clone().invert();
+      restParentWorldInv[key] = tmpW.clone().invert();
     } else {
-      restParentWorldInv[name] = new THREE.Quaternion();
+      restParentWorldInv[key] = new THREE.Quaternion();
     }
   }
   return { byName, restQuat, restParentWorldInv };
@@ -170,9 +188,10 @@ const tmpTargetLocal = new THREE.Quaternion();
 const tmpParentWorld = new THREE.Quaternion();
 
 function applyBoneWorldOffset(rig, name, rx = 0, ry = 0, rz = 0, blend = 1) {
-  const bone = rig.byName[name];
-  const rest = rig.restQuat[name];
-  const invParent = rig.restParentWorldInv[name];
+  const key = normalizeBoneName(name);
+  const bone = rig.byName[key];
+  const rest = rig.restQuat[key];
+  const invParent = rig.restParentWorldInv[key];
   if (!bone || !rest || !invParent) return;
   tmpEuler.set(rx, ry, rz);
   tmpWorldDelta.setFromEuler(tmpEuler);
@@ -304,6 +323,21 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
       activeActionKey = 'idle';
     } else {
       boneRig = buildBoneRig(cloned);
+      // Debug guard: verify all essential limbs resolved!
+      const req = [
+        'upperarml',
+        'upperarmr',
+        'lowerarml',
+        'lowerarmr',
+        'upperlegl',
+        'upperlegr',
+        'lowerlegl',
+        'lowerlegr',
+      ];
+      const missing = req.filter((k) => !boneRig.byName[k]);
+      if (missing.length > 0) {
+        console.warn('[CharacterLoader] Missing bones:', missing, Object.keys(boneRig.byName));
+      }
     }
   }
 
