@@ -52,6 +52,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let debugStats = '';
   let keysPressed = new Set();
   let joyInput = { dx: 0, dz: 0 };
+  let mobileSprint = false;
   let worldHudRoot = null;
   let moneyPill = null;
   let staminaPill = null;
@@ -59,10 +60,12 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let actionBtn = null;
   let modeBtn = null;
   let debugEl = null;
+  let sprintBtn = null;
   let staminaPoll = null;
   let activeModal = null;
   let haggleRaf = 0;
   let minimap = null;
+  let zoneLoopLabel = '';
 
   function syncInput() {
     if (!rendererHandle) return;
@@ -72,7 +75,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     if (keysPressed.has('ArrowRight') || keysPressed.has('KeyD')) dx += 1;
     if (keysPressed.has('ArrowUp') || keysPressed.has('KeyW')) dz -= 1;
     if (keysPressed.has('ArrowDown') || keysPressed.has('KeyS')) dz += 1;
-    const sprint = keysPressed.has('ShiftLeft') || keysPressed.has('ShiftRight');
+    const sprint = mobileSprint || keysPressed.has('ShiftLeft') || keysPressed.has('ShiftRight');
     rendererHandle.setInput({ dx, dz, sprint });
   }
 
@@ -97,7 +100,10 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     if (staminaPill && rendererHandle) {
       const player = rendererHandle.getPlayer();
       const stamina = Math.round(player.stamina ?? 100);
-      staminaPill.textContent = `Stamina ${stamina}%`;
+      const guide = rendererHandle.getGuidance?.();
+      staminaPill.textContent = guide
+        ? `Stamina ${stamina}% · ${guide.label} ${guide.dist} m`
+        : `Stamina ${stamina}%${zoneLoopLabel}`;
       minimap?.update(player);
     }
     if (actionBtn) {
@@ -279,6 +285,11 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     if (!activeStation || !rendererHandle) return;
     const st = activeStation;
 
+    if (st.role === 'travel' && st.targetZoneId) {
+      playSfx('pin');
+      await travelToZone(st.targetZoneId);
+      return;
+    }
     if (st.role === 'cashier') {
       playSfx('tap');
       openVendorPanel(st);
@@ -395,6 +406,15 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     syncInput();
   }
 
+  async function travelToZone(nextZoneId) {
+    hub = HUB_BY_ID[nextZoneId] ?? HUB_BY_ID.darjeeling;
+    activeStation = null;
+    zoneLoopLabel = '';
+    closeModal();
+    showToast(`Traveling to ${hub.name}...`);
+    await mountScene();
+  }
+
   async function mountScene() {
     if (rendererHandle) {
       rendererHandle.dispose();
@@ -412,12 +432,18 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
           refreshHud();
         },
       });
+      minimap?.setZoneData({
+        halfExtent: hub.halfExtent ?? 40,
+        stations: hub.stations ?? [],
+        roadPts: [],
+        connectorPts: [],
+      });
       syncInput();
       refreshHud();
       return;
     }
 
-    showToast(`Loading ${hub.name}...`);
+    showToast(`Streaming ${hub.name} open world...`);
     try {
       const { mountWorldScene } = await import('../world3d/worldScene.js');
       if (!active) return;
@@ -428,6 +454,21 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
         initialRole: activeRole,
         playerName: 'You',
         lowQuality: false,
+        onProgress: (msg) => showToast(msg),
+        onZoneLoaded: (info) => {
+          const mins = Math.max(1, Math.round(info.loopLength / (5.2 * 60)));
+          zoneLoopLabel = ` · ${(info.loopLength / 1000).toFixed(1)} km loop (~${mins} min)`;
+          minimap?.setZoneData({
+            halfExtent: info.halfExtent,
+            stations: info.stations,
+            roadPts: info.roadPts,
+            connectorPts: info.connectorPts,
+          });
+          showToast(
+            `${info.zoneName} · ${(info.loopLength / 1000).toFixed(1)} km (~${mins} min) · Secret: ${mission.text}`
+          );
+          refreshHud();
+        },
         onStationChange: (st) => {
           activeStation = st;
           if (!st) closeModal();
@@ -445,7 +486,6 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
           mountScene();
         },
       });
-      showToast(`${hub.name} — Secret: ${mission.text}`);
       syncInput();
       refreshHud();
     } catch {
@@ -550,7 +590,22 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     actionBtn.textContent = 'Walk to a station';
     actionBtn.addEventListener('click', handleAction);
 
-    controlsRow.append(joystick, actionBtn);
+    sprintBtn = document.createElement('button');
+    sprintBtn.type = 'button';
+    sprintBtn.className = 'mute-btn world-sprint-btn';
+    sprintBtn.textContent = 'Run';
+    sprintBtn.addEventListener('click', () => {
+      mobileSprint = !mobileSprint;
+      sprintBtn.classList.toggle('world-sprint-active', mobileSprint);
+      sprintBtn.textContent = mobileSprint ? 'Running' : 'Run';
+      syncInput();
+    });
+
+    const rightBtns = document.createElement('div');
+    rightBtns.className = 'world-right-btns';
+    rightBtns.append(sprintBtn, actionBtn);
+
+    controlsRow.append(joystick, rightBtns);
     wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, reticle, minimap.el, controlsRow);
     return wrap;
   }

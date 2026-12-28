@@ -1402,11 +1402,27 @@ button {
 .world-minimap {
   position: fixed;
   right: max(0.7rem, env(safe-area-inset-right));
-  bottom: max(5.2rem, env(safe-area-inset-bottom));
-  width: 6.25rem;
-  height: 6.25rem;
+  bottom: max(5.6rem, env(safe-area-inset-bottom));
+  width: 6.75rem;
+  height: 6.75rem;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   pointer-events: none;
+}
+
+.world-right-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.world-sprint-btn {
+  padding: 0.55rem 0.85rem;
+}
+
+.world-sprint-active {
+  background: #eab308;
+  color: #18232d;
+  border-color: #facc15;
 }

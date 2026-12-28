@@ -13,6 +13,8 @@ if (!fs.existsSync(DIST_DIR)) {
 
 let shellGzip = 0;
 let lazy3dGzip = 0;
+let streamedRaw = 0;
+let streamedCount = 0;
 
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -21,8 +23,20 @@ function walk(dir) {
       walk(fullPath);
     } else {
       const buf = fs.readFileSync(fullPath);
-      const gz = zlib.gzipSync(buf);
       const rel = path.relative(DIST_DIR, fullPath);
+      const isStreamed =
+        rel.startsWith(`assets${path.sep}models${path.sep}`) ||
+        rel.startsWith(`assets${path.sep}textures${path.sep}`) ||
+        rel.startsWith(`assets${path.sep}hdri${path.sep}`) ||
+        rel.startsWith(`assets${path.sep}draco${path.sep}`) ||
+        rel.includes('draco_');
+      if (isStreamed) {
+        streamedRaw += buf.length;
+        streamedCount += 1;
+        continue;
+      }
+
+      const gz = zlib.gzipSync(buf);
       const isLazy3D =
         rel.includes('worldScene') || rel.includes('darjeelingScene') || rel.includes('three');
       if (isLazy3D) {
@@ -44,6 +58,11 @@ const lazyKb = lazy3dGzip / 1024;
 console.log(`Initial shell: ${shellKb.toFixed(2)} KB gz (budget ${MAX_SHELL_GZIP_KB} KB gz)`);
 if (lazyKb > 0) {
   console.log(`Lazy 3D chunk: ${lazyKb.toFixed(2)} KB gz (budget ${MAX_LAZY_3D_GZIP_KB} KB gz)`);
+}
+if (streamedCount > 0) {
+  console.log(
+    `Streamed 3D assets (on-demand per zone): ${streamedCount} files, ${(streamedRaw / 1024 / 1024).toFixed(2)} MB raw`
+  );
 }
 
 if (shellKb > MAX_SHELL_GZIP_KB) {

@@ -11,7 +11,7 @@ import * as THREE from 'three';
  * @param {(x: number, z: number) => number} [sampleHeight]
  */
 export function createThirdPersonCamera(aspect, sampleHeight = () => 0) {
-  const camera = new THREE.PerspectiveCamera(58, aspect, 0.35, 520);
+  const camera = new THREE.PerspectiveCamera(58, aspect, 0.35, 1600);
   let orbitYaw = 0; // radians, unrestricted full 360°
   let orbitPitch = 0.28; // radians, positive looks down from behind player
   let zoomDistance = aspect < 0.85 ? 8.2 : 6.8;
