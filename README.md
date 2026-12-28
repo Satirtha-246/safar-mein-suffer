@@ -2,10 +2,24 @@
 
 A co-operative browser game: join your friends, take a role, vote on a trip and survive the challenges together.
 
-**Status:** planning. The commands below will work after Phase 1 in `TASKS.md`.
+**Status:** Live MVP playable at [https://safar-mein-suffer.web.app](https://safar-mein-suffer.web.app) (Solo Darjeeling + Online 2–4 player rooms for Darjeeling & Goa).
 
 ## Screenshots
-To be added.
+> Add real screenshots to `public/screenshots/` and uncomment the lines below once captured on a phone (360 px) and laptop.
+
+| View | Capture checklist |
+| --- | --- |
+| Home & Lobby | Room code, players list, settings panel, Quick Start |
+| Discussion Zone | 6 trip cards (Darjeeling & Goa playable), countdown, chat |
+| Challenge & Mini-games | Meters bar + Packing / Bargaining / Quiz on 360 px phone |
+| Trip Report | Score, rating badge, final meters, trip story |
+
+<!--
+![Home screen](public/screenshots/home.png)
+![Discussion zone](public/screenshots/discussion.png)
+![Challenge card on mobile](public/screenshots/mobile-challenge.png)
+![Trip report](public/screenshots/report.png)
+-->
 
 ## Prerequisites
 - Node.js 22.12 or newer
@@ -36,17 +50,18 @@ VITE_FIREBASE_APP_ID=
 | Run locally | `npm run dev` |
 | Test | `npm test` |
 | Lint | `npm run lint` |
+| Format check | `npm run format:check` |
 | Build | `npm run build` |
 | Preview build | `npm run preview` |
 
 ## Deploy
 ```bash
-npx firebase login
-npx firebase use --add
+firebase login
+firebase use --add
 npm run build
-npx firebase deploy --only hosting,database
+firebase deploy --only hosting,database
 ```
-Set the Hosting public folder to `dist` during `firebase init`.
+Database rules are defined in `database.rules.json` (root closed, auth required, host-only state/settings/roles).
 
 ## Documents
 - [GDD.md](docs/GDD.md): what we are building

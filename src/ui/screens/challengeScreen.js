@@ -52,6 +52,7 @@ export function formatEffects(effects = {}) {
  *   roleName: string,
  *   meters: { money: number, energy: number, fun: number, friendship: number },
  *   selectedOption?: { id: string, label: string, effects: Record<string, number> } | null,
+ *   selectedOptionId?: string | null,
  *   onSelectOption: (option: { id: string, label: string, effects: Record<string, number> }) => void,
  *   onContinue: () => void,
  *   isFinalStep?: boolean
@@ -66,6 +67,7 @@ export function renderChallengeScreen({
   roleName,
   meters,
   selectedOption = null,
+  selectedOptionId = null,
   onSelectOption,
   onContinue,
   isFinalStep = false,
@@ -140,10 +142,18 @@ export function renderChallengeScreen({
 
   for (const option of challenge.options) {
     const affordable = canAffordOption(meters, option);
+    const isVoted = selectedOptionId === option.id;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = affordable ? 'option-btn' : 'option-btn option-btn-disabled';
+    button.className = !affordable
+      ? 'option-btn option-btn-disabled'
+      : isVoted
+        ? 'option-btn option-btn-selected'
+        : 'option-btn';
     button.disabled = !affordable;
+    if (selectedOptionId !== null) {
+      button.setAttribute('aria-pressed', String(isVoted));
+    }
 
     const label = document.createElement('span');
     label.className = 'option-label';
@@ -152,6 +162,12 @@ export function renderChallengeScreen({
 
     const effectsRow = document.createElement('span');
     effectsRow.className = 'effect-list';
+    if (isVoted) {
+      const votedTag = document.createElement('span');
+      votedTag.className = 'badge badge-slot';
+      votedTag.textContent = 'Your vote';
+      effectsRow.append(votedTag);
+    }
     const badges = formatEffects(option.effects);
 
     if (!affordable) {

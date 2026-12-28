@@ -67,11 +67,11 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Mobile layout fixes
 
 ## Phase 5: Launch
-- [ ] Playtest with two friend groups; a full game must take 15–20 minutes
-- [ ] Balance meters and prices
-- [ ] Fix the main bugs
-- [ ] Write the README screenshots section
-- [ ] Deploy to Firebase Hosting and share the link
+- [ ] Playtest with two friend groups; a full game must take 15–20 minutes *(log sheet in `docs/phase-5-launch-checklist.md`)*
+- [ ] Balance meters and prices *(3,000-game simulation done in `docs/phase-5-launch-checklist.md`; tuning awaits approval)*
+- [x] Fix the main bugs *(preserved chat draft/focus on live updates + highlighted active vote card)*
+- [x] Write the README screenshots section
+- [x] Deploy to Firebase Hosting and share the link *(live at https://safar-mein-suffer.web.app)*
 
 ## Later
 - [ ] 3D map with Three.js

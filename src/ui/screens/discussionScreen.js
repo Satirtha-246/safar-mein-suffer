@@ -48,6 +48,8 @@ function toChatArray(chatMap = {}) {
  *   onPickRole: (roleId: string) => void | Promise<void>,
  *   onToggleReady: (ready: boolean) => void | Promise<void>,
  *   onSendChat: (text: string) => void | Promise<void>,
+ *   chatDraft?: string,
+ *   onChatDraftChange?: ((text: string) => void) | null,
  *   onLockAndReveal: () => void | Promise<void>
  * }} params
  * @returns {HTMLElement}
@@ -63,6 +65,8 @@ export function renderDiscussionScreen({
   onPickRole,
   onToggleReady,
   onSendChat,
+  chatDraft = '',
+  onChatDraftChange = null,
   onLockAndReveal,
 }) {
   const settings = room?.settings ?? {};
@@ -265,6 +269,8 @@ export function renderDiscussionScreen({
       messages: toChatArray(room?.chat),
       players,
       currentUid,
+      initialDraft: chatDraft,
+      onDraftChange: onChatDraftChange,
       onSend: onSendChat,
     })
   );
