@@ -19,6 +19,17 @@ import { resolveVote } from '../game/votes.js';
 export const DISCONNECT_GRACE_MS = 30_000;
 
 /**
+ * Compute a deadline timestamp from a reference clock (use serverNow() in multiplayer
+ * so skewed device clocks never cause jumping or early-expiring countdowns).
+ * @param {number} nowMs
+ * @param {number} durationMs
+ * @returns {number}
+ */
+export function computeDeadline(nowMs, durationMs) {
+  return Math.round(nowMs + durationMs);
+}
+
+/**
  * Return the combined event pool for a playable destination.
  * @param {string} destinationId
  */
@@ -98,13 +109,14 @@ export async function maybeTakeOverHost(code, room, myUid) {
  * Start the Discussion zone phase (host only).
  * @param {string} code
  * @param {Record<string, any>} room
+ * @param {number} [nowMs=Date.now()]
  */
-export async function startDiscussion(code, room) {
+export async function startDiscussion(code, room, nowMs = Date.now()) {
   const minutes = room?.settings?.discussionTime ?? 3;
   await setRoomStatus(code, 'playing');
   await writeState(code, {
     phase: 'discussion',
-    deadline: Date.now() + minutes * 60_000,
+    deadline: computeDeadline(nowMs, minutes * 60_000),
     usedIds: [],
     history: [],
     powersUsed: {},
@@ -165,8 +177,9 @@ export async function lockDiscussionAndReveal(code, room) {
  * Begin Day 1 Morning inside the multiplayer journey (host only).
  * @param {string} code
  * @param {Record<string, any>} room
+ * @param {number} [nowMs=Date.now()]
  */
-export async function startJourney(code, room) {
+export async function startJourney(code, room, nowMs = Date.now()) {
   const destination = room?.state?.destination ?? 'darjeeling';
   const seed = room?.state?.seed ?? 1;
   const rng = createRng(`${seed}-d1-morning`);
@@ -181,7 +194,7 @@ export async function startJourney(code, room) {
     challengeId: challenge?.id ?? null,
     roundId: 'd1-morning',
     usedIds: challenge ? [challenge.id] : [],
-    deadline: challenge ? Date.now() + turnSeconds * 1000 : null,
+    deadline: challenge ? computeDeadline(nowMs, turnSeconds * 1000) : null,
   });
 }
 
@@ -189,8 +202,9 @@ export async function startJourney(code, room) {
  * Resolve the current challenge vote, update meters, and advance or trigger rescue.
  * @param {string} code
  * @param {Record<string, any>} room
+ * @param {number} [nowMs=Date.now()]
  */
-export async function resolveCurrentEvent(code, room) {
+export async function resolveCurrentEvent(code, room, nowMs = Date.now()) {
   const state = room?.state ?? {};
   const destination = state.destination ?? 'darjeeling';
   const challenge = findChallengeById(destination, state.challengeId);
@@ -285,7 +299,7 @@ export async function resolveCurrentEvent(code, room) {
     roundId: nextRoundId,
     usedIds: [...usedIds, nextChallenge.id],
     history: nextHistory,
-    deadline: Date.now() + turnSeconds * 1000,
+    deadline: computeDeadline(nowMs, turnSeconds * 1000),
     rescueId: null,
   });
 }
@@ -295,8 +309,9 @@ export async function resolveCurrentEvent(code, room) {
  * @param {string} code
  * @param {Record<string, any>} room
  * @param {{ id: string, label: string, pass: boolean, effects: Record<string, number> }} option
+ * @param {number} [nowMs=Date.now()]
  */
-export async function resolveRescueChoice(code, room, option) {
+export async function resolveRescueChoice(code, room, option, nowMs = Date.now()) {
   const state = room?.state ?? {};
   const updatedMeters = applyEffects(
     {
@@ -363,7 +378,7 @@ export async function resolveRescueChoice(code, room, option) {
     roundId: nextRoundId,
     usedIds: [...(state.usedIds ?? []), nextChallenge.id],
     rescueId: null,
-    deadline: Date.now() + turnSeconds * 1000,
+    deadline: computeDeadline(nowMs, turnSeconds * 1000),
   });
 }
 
