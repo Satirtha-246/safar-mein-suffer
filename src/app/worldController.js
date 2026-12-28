@@ -15,6 +15,14 @@ import { createMinimap } from '../ui/components/minimap.js';
 import { mountTopDownFallback } from '../world2d/topDownCanvas.js';
 
 const QUICK_EMOTES = ['Hi!', 'Tea?', 'Help!', 'Scam!'];
+const CHARACTER_CHOICES = [
+  { id: 'boy_1', label: 'Aarav (B)' },
+  { id: 'boy_2', label: 'Kabir (B)' },
+  { id: 'boy_3', label: 'Rohan (B)' },
+  { id: 'girl_1', label: 'Meera (G)' },
+  { id: 'girl_2', label: 'Ananya (G)' },
+  { id: 'girl_3', label: 'Diya (G)' },
+];
 
 function supportsWebGL() {
   try {
@@ -41,6 +49,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let active = false;
   let use2D = !supportsWebGL();
   let activeRole = 'leader';
+  let activeCharId = 'boy_1';
   let activeStation = null;
   let money = startEcon.dayOneMoney;
   let fun = 55;
@@ -549,6 +558,23 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
 
     const emoteRow = document.createElement('div');
     emoteRow.className = 'world-emote-row';
+    for (const c of CHARACTER_CHOICES) {
+      const cBtn = document.createElement('button');
+      cBtn.type = 'button';
+      cBtn.className =
+        c.id === activeCharId ? 'world-role-btn world-role-active' : 'world-role-btn';
+      cBtn.textContent = c.label;
+      cBtn.addEventListener('click', () => {
+        activeCharId = c.id;
+        rendererHandle?.setCharacter?.(activeCharId);
+        playSfx('tap');
+        emoteRow.querySelectorAll('[data-char]').forEach((el) => {
+          el.classList.toggle('world-role-active', el.getAttribute('data-char') === activeCharId);
+        });
+      });
+      cBtn.setAttribute('data-char', c.id);
+      emoteRow.append(cBtn);
+    }
     for (const em of QUICK_EMOTES) {
       const eBtn = document.createElement('button');
       eBtn.type = 'button';

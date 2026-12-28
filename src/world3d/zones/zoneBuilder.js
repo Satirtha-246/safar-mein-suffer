@@ -1,12 +1,7 @@
 import * as THREE from 'three';
-import {
-  applySubsurfaceScattering,
-  createContactShadow,
-  createLampLightCone,
-} from '../atmosphereFx.js';
+import { createContactShadow, createLampLightCone } from '../atmosphereFx.js';
 import { loadInstancedModelParts } from '../assetManager.js';
 import { SpatialColliderGrid } from '../collision.js';
-import { buildDetailedLandmark, buildDetailedVehicle } from '../detailedAssets.js';
 import {
   buildChunkedOpenWorldTerrain,
   buildOpenWorldRoadMeshes,
@@ -17,26 +12,62 @@ import { createTextSprite } from '../textures.js';
 import { getZoneConfig, OPEN_WORLD_HALF_EXTENT } from './zoneConfig.js';
 
 const MODEL_HEIGHTS = {
-  boulder_01: 2.8,
+  // Diverse biome trees & shrubs
+  'nature/pine_1': 11.5,
+  'nature/pine_2': 10.2,
+  'nature/pine_3': 12.8,
+  'nature/pine_snow_1': 11.2,
+  'nature/pine_snow_2': 10.4,
+  'nature/oak_1': 9.8,
+  'nature/oak_2': 8.6,
+  'nature/birch_1': 9.2,
+  'nature/chinar_1': 11.5,
+  'nature/chinar_2': 10.6,
+  'nature/willow_1': 8.8,
+  'nature/palm_1': 12.2,
+  'nature/palm_2': 10.8,
+  'nature/palm_3': 11.6,
+  'nature/palm_4': 9.8,
+  'nature/bush_1': 1.45,
+  'nature/bush_2': 1.25,
+  // Real scanned foliage & rocks
+  boulder_01: 2.9,
   rock_07: 1.9,
   rock_09: 1.5,
-  stone_01: 0.95,
+  stone_01: 1.0,
   grass_medium_01: 0.9,
   fern_02: 0.85,
-  shrub_01: 1.65,
-  street_lamp_01: 4.8,
-  street_lamp_02: 4.6,
-  painted_wooden_bench: 0.92,
+  shrub_01: 1.6,
+  // Real architectural buildings, stalls & props
+  'buildings/cottage_1': 8.6,
+  'buildings/cottage_2': 9.2,
+  'buildings/cottage_3': 8.2,
+  'buildings/cottage_4': 7.8,
+  'buildings/balcony_2story': 9.6,
+  'buildings/balcony_3story': 12.4,
+  'buildings/gable_2story': 9.2,
+  'buildings/wide_2story': 9.4,
+  'buildings/shop_1story': 5.4,
+  'buildings/shack_1story': 4.8,
+  'buildings/station_inn': 10.6,
+  'buildings/clock_tower': 18.5,
+  'buildings/viewpoint_gazebo': 6.6,
+  'buildings/market_stall_1': 3.8,
+  'buildings/market_stall_2': 3.6,
+  'buildings/tent': 3.4,
+  'buildings/lamp_single': 5.0,
+  'buildings/lamp_double': 5.6,
+  'buildings/fence': 1.3,
+  'buildings/bench': 0.95,
+  'buildings/sign_post': 2.6,
+  'buildings/boat': 1.6,
+  'buildings/sailboat': 6.2,
   wooden_crate_01: 0.82,
   stone_fire_pit: 0.65,
   wooden_lantern_01: 0.68,
   brass_diya_lantern: 0.45,
 };
 
-/**
- * Deterministic pseudo-random helper so every zone populates identically for all players.
- * @param {number} seed
- */
 function makeFastRng(seed) {
   let s = seed >>> 0;
   return () => {
@@ -46,54 +77,8 @@ function makeFastRng(seed) {
 }
 
 /**
- * Build a tall stone/timber highway Transition Gate connecting to the next or previous place.
- * @param {string} targetName
- * @param {string} directionLabel
- * @param {number} accentHex
- * @returns {THREE.Group}
- */
-function buildTransitionGate(targetName, directionLabel, accentHex) {
-  const group = new THREE.Group();
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5c636a, roughness: 0.88 });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: accentHex,
-    roughness: 0.45,
-    metalness: 0.25,
-  });
-
-  const leftP = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.85, 7.6, 12), stoneMat);
-  leftP.position.set(-4.6, 3.8, 0);
-  const rightP = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.85, 7.6, 12), stoneMat);
-  rightP.position.set(4.6, 3.8, 0);
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.35, 1.4), trimMat);
-  beam.position.set(0, 7.4, 0);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.45, 2.3), stoneMat);
-  roof.position.set(0, 8.3, 0);
-
-  const sign = createTextSprite(
-    `${directionLabel}: ${targetName}`,
-    'rgba(18, 28, 38, 0.92)',
-    '#ffe082'
-  );
-  sign.position.set(0, 9.9, 0);
-  sign.scale.set(9.5, 2.3, 1);
-
-  group.add(leftP, rightP, beam, roof, sign, createContactShadow(6.0, 0.48));
-  group.traverse((c) => {
-    if (c.isMesh && c.renderOrder !== 1) {
-      c.castShadow = true;
-      c.receiveShadow = true;
-    }
-  });
-  return group;
-}
-
-/**
- * Scatter InstancedMesh copies of a normalized Poly Haven GLB model across placements.
- * @param {THREE.Group} parent
- * @param {Array<{ geometry: THREE.BufferGeometry, material: THREE.Material }>} parts
- * @param {Array<{ x: number, y: number, z: number, rotY: number, scale: number }>} transforms
- * @param {boolean} castShadow
+ * Scatter InstancedMesh copies of a normalized GLB model with randomized rotation,
+ * subtle natural tilt, and organic scale variation (0.75x - 1.35x).
  */
 function addInstancedModelGroup(parent, parts, transforms, castShadow = false) {
   if (!parts || parts.length === 0 || transforms.length === 0) return;
@@ -103,8 +88,8 @@ function addInstancedModelGroup(parent, parts, transforms, castShadow = false) {
     for (let i = 0; i < transforms.length; i += 1) {
       const t = transforms[i];
       dummy.position.set(t.x, t.y, t.z);
-      dummy.rotation.set(0, t.rotY, 0);
-      dummy.scale.setScalar(t.scale);
+      dummy.rotation.set(t.tiltX ?? 0, t.rotY ?? 0, t.tiltZ ?? 0);
+      dummy.scale.set(t.sx ?? t.scale ?? 1, t.sy ?? t.scale ?? 1, t.sz ?? t.scale ?? 1);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
     }
@@ -117,33 +102,136 @@ function addInstancedModelGroup(parent, parts, transforms, castShadow = false) {
 }
 
 /**
- * Build a complete 10-minute (1,200 x 1,200 m, ~3.2 km loop road) modular open-world zone!
- * Places:
- * - Chunked 3x3 heightmap terrain with real Poly Haven PBR maps
- * - Draped ~3.2 km loop road + North/South connector highway
- * - 10 spaced-out role stations along the scenic loop (with Town Square central anchor)
- * - Landmarks, hero vehicle, North/South zone transition gates
- * - Hundreds/thousands of instanced SSS trees + real Poly Haven scanned rocks, grass, ferns, benches, crates & street lamps!
- * @param {{
- *   zoneId: string,
- *   hub: Record<string, any>,
- *   terrainPbr: any,
- *   roadPbr: any,
- *   roofPbr: any,
- *   woodPbr: any,
- *   sunDir: THREE.Vector3,
- *   lowQuality: boolean,
- *   onProgress?: (msg: string) => void,
- * }} opts
+ * Place a single real GLB model group grounded accurately on terrain height.
+ */
+function placeSingleGlb(parent, parts, x, y, z, rotY = 0, scale = 1, castShadow = true) {
+  if (!parts || parts.length === 0) return false;
+  const group = new THREE.Group();
+  for (const part of parts) {
+    const mesh = new THREE.Mesh(part.geometry, part.material);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  group.position.set(x, y, z);
+  group.rotation.y = rotY;
+  group.scale.setScalar(scale);
+  parent.add(group);
+  return true;
+}
+
+/**
+ * Add colorful Tibetan prayer flag strings spanning across the winding hillside road
+ * (authentic Darjeeling / Himachal / Arunachal landmark detail!).
+ */
+function addRoadPrayerFlags(parent, curve, biome, tValues = [0.06, 0.28, 0.52, 0.78]) {
+  const colors = [0x2563eb, 0xf8fafc, 0xdc2626, 0x16a34a, 0xeab308];
+  const flagGeo = new THREE.PlaneGeometry(0.65, 0.48);
+
+  for (const t of tValues) {
+    const center = curve.getPoint(t);
+    const tangent = curve.getTangent(t).normalize();
+    const perp = new THREE.Vector3(-tangent.z, 0, tangent.x);
+    const baseY = Math.max(getZoneTerrainHeight(center.x, center.z, biome), 0) + 6.8;
+
+    for (let i = 0; i < 14; i += 1) {
+      const f = i / 13 - 0.5;
+      const fx = center.x + perp.x * (f * 10.5);
+      const fz = center.z + perp.z * (f * 10.5);
+      const sag = Math.cos(f * Math.PI) * 1.15;
+      const flag = new THREE.Mesh(
+        flagGeo,
+        new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide })
+      );
+      flag.position.set(fx, baseY - sag, fz);
+      flag.rotation.y = Math.atan2(tangent.x, tangent.z);
+      parent.add(flag);
+    }
+  }
+}
+
+/**
+ * Add narrow-gauge Darjeeling Himalayan Railway (DHR) twin iron tracks draped along
+ * the hillside right next to the southern Toy Train Station!
+ */
+function addNarrowGaugeRailway(parent, curve, biome) {
+  const railMat = new THREE.MeshStandardMaterial({
+    color: 0x4b5563,
+    metalness: 0.75,
+    roughness: 0.35,
+  });
+  const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.92 });
+  const segs = 90;
+  const gauge = 1.05;
+
+  function buildTrackRibbon(offsetSide, width) {
+    const pos = [];
+    const idx = [];
+    for (let i = 0; i <= segs; i += 1) {
+      const t = 0.0 + (i / segs) * 0.24;
+      const p = curve.getPoint(t);
+      const tan = curve.getTangent(t).normalize();
+      const perp = new THREE.Vector3(-tan.z, 0, tan.x);
+      const cx = p.x + perp.x * offsetSide;
+      const cz = p.z + perp.z * offsetSide;
+      const cy = Math.max(getZoneTerrainHeight(cx, cz, biome), 0) + 0.22;
+
+      pos.push(
+        cx - perp.x * width,
+        cy,
+        cz - perp.z * width,
+        cx + perp.x * width,
+        cy,
+        cz + perp.z * width
+      );
+      if (i < segs) {
+        const b = i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, railMat);
+  }
+
+  parent.add(buildTrackRibbon(5.4 - gauge / 2, 0.09), buildTrackRibbon(5.4 + gauge / 2, 0.09));
+
+  // Wooden rail ties (sleepers) instanced along track
+  const tieGeo = new THREE.PlaneGeometry(1.75, 0.28);
+  tieGeo.rotateX(-Math.PI / 2);
+  const ties = new THREE.InstancedMesh(tieGeo, sleeperMat, segs);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < segs; i += 1) {
+    const t = (i / segs) * 0.24;
+    const p = curve.getPoint(t);
+    const tan = curve.getTangent(t).normalize();
+    const perp = new THREE.Vector3(-tan.z, 0, tan.x);
+    const cx = p.x + perp.x * 5.4;
+    const cz = p.z + perp.z * 5.4;
+    const cy = Math.max(getZoneTerrainHeight(cx, cz, biome), 0) + 0.18;
+    dummy.position.set(cx, cy, cz);
+    dummy.rotation.set(0, Math.atan2(tan.x, tan.z), 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    ties.setMatrixAt(i, dummy.matrix);
+  }
+  ties.instanceMatrix.needsUpdate = true;
+  parent.add(ties);
+}
+
+/**
+ * Build a complete 10-minute (1,200 x 1,200 m, ~3.0 km loop road) real-Indian-geography zone
+ * using 100% REAL .glb trees, foliage, buildings, stalls, towers, gazebos, lamps, fences,
+ * benches, signs, rocks, and boats — ZERO primitive Box/Cylinder/Cone buildings or trees!
  */
 export async function buildOpenWorldZone({
   zoneId,
   hub,
   terrainPbr,
   roadPbr,
-  roofPbr,
-  woodPbr,
-  sunDir,
+  sunDir: _sunDir,
   lowQuality,
   onProgress,
 }) {
@@ -153,14 +241,43 @@ export async function buildOpenWorldZone({
   const zoneGroup = new THREE.Group();
   const colliderGrid = new SpatialColliderGrid(24, OPEN_WORLD_HALF_EXTENT);
 
-  onProgress?.(`Shaping ${cfg.name} 1.2 km valley...`);
+  onProgress?.(`Shaping ${cfg.name} real-world route (${cfg.subtitle})...`);
   const curves = getZoneRoadCurves(biome);
   zoneGroup.add(buildChunkedOpenWorldTerrain(biome, terrainPbr, lowQuality));
   zoneGroup.add(buildOpenWorldRoadMeshes(biome, curves, roadPbr));
 
-  // Pre-sample loop road points so foliage avoids overlapping the road surface
-  const roadSamples = curves.loop.getSpacedPoints(180).concat(curves.connector.getSpacedPoints(70));
-  function isNearRoad(x, z, minClear = 6.2) {
+  // Pre-load ALL unique GLB models for this zone in parallel!
+  const allSlugs = [
+    ...cfg.models.trees,
+    ...cfg.models.bushes,
+    ...cfg.models.groundPlants,
+    ...cfg.models.rocks,
+    ...cfg.models.buildings,
+    cfg.models.stationHall,
+    cfg.models.tower,
+    cfg.models.viewpoint,
+    ...cfg.models.stalls,
+    cfg.models.tent,
+    cfg.models.lamp,
+    cfg.models.fence,
+    cfg.models.bench,
+    cfg.models.sign,
+    ...cfg.models.boats,
+    ...cfg.models.props,
+  ].filter(Boolean);
+  const uniqueSlugs = [...new Set(allSlugs)];
+
+  onProgress?.(`Loading ${uniqueSlugs.length} real 3D GLB assets for ${cfg.name}...`);
+  const loadedParts = {};
+  await Promise.all(
+    uniqueSlugs.map(async (slug) => {
+      loadedParts[slug] = await loadInstancedModelParts(slug, MODEL_HEIGHTS[slug] ?? 2.0);
+    })
+  );
+
+  // Road distance helper so trees/rocks never spawn on the road surface
+  const roadSamples = curves.loop.getSpacedPoints(200).concat(curves.connector.getSpacedPoints(70));
+  function isNearRoad(x, z, minClear = 7.2) {
     const rSq = minClear * minClear;
     for (let i = 0; i < roadSamples.length; i += 2) {
       const dx = x - roadSamples[i].x;
@@ -170,51 +287,67 @@ export async function buildOpenWorldZone({
     return false;
   }
 
-  // Register central town square obstacles & detailed landmarks right around spawn
-  for (const obs of hub.obstacles ?? []) {
-    const lx = obs.x * 1.15;
-    const lz = obs.z * 1.15;
-    const landmark = buildDetailedLandmark(obs, roofPbr, woodPbr);
-    landmark.position.set(lx, getZoneTerrainHeight(lx, lz, biome), lz);
-    zoneGroup.add(landmark);
-    colliderGrid.addCircle(lx, lz, (obs.radius ?? 2.4) + 0.6);
+  // Optional authentic Darjeeling railway tracks + overhead prayer flags
+  if (cfg.hasRailway) {
+    addNarrowGaugeRailway(zoneGroup, curves.loop, biome);
+  }
+  if (cfg.hasPrayerFlags) {
+    addRoadPrayerFlags(zoneGroup, curves.loop, biome);
   }
 
-  // Hero trip vehicle near Town Square hub
-  const vehicle = buildDetailedVehicle(cfg.vehicle);
-  const vx = -16;
-  const vz = 22;
-  vehicle.position.set(vx, Math.max(getZoneTerrainHeight(vx, vz, biome), 0), vz);
-  zoneGroup.add(vehicle);
-  colliderGrid.addCircle(vx, vz, 3.2);
+  // 1) Central Hub Town Square / Chowrasta landmarks (REAL GLB ARCHITECTURE!)
+  const stationHallParts = loadedParts[cfg.models.stationHall];
+  placeSingleGlb(
+    zoneGroup,
+    stationHallParts,
+    -18,
+    Math.max(getZoneTerrainHeight(-18, 22, biome), 0),
+    22,
+    Math.PI * 0.42,
+    1.18
+  );
+  colliderGrid.addCircle(-18, 22, 6.2);
 
-  // Additional scenic roadside cottages/pavilions spaced around the 3.2 km loop
-  for (let i = 1; i <= 7; i += 1) {
-    const t = i / 8;
+  const towerParts = loadedParts[cfg.models.tower];
+  placeSingleGlb(
+    zoneGroup,
+    towerParts,
+    16,
+    Math.max(getZoneTerrainHeight(16, -6, biome), 0),
+    -6,
+    0,
+    1.05
+  );
+  colliderGrid.addCircle(16, -6, 3.8);
+
+  // 2) Clustered roadside architecture along the winding ~3.0 km road (NO isolated boxes in a field!)
+  const buildingPool = cfg.models.buildings
+    .map((s) => ({ slug: s, parts: loadedParts[s] }))
+    .filter((b) => b.parts);
+  const clusterTs = [
+    0.02, 0.04, 0.06, 0.14, 0.17, 0.31, 0.34, 0.36, 0.38, 0.4, 0.43, 0.46, 0.62, 0.65, 0.68, 0.78,
+    0.82, 0.86, 0.9, 0.94,
+  ];
+  for (let i = 0; i < clusterTs.length && buildingPool.length > 0; i += 1) {
+    const t = clusterTs[i];
     const p = curves.loop.getPoint(t);
-    const tangent = curves.loop.getTangent(t);
+    const tan = curves.loop.getTangent(t).normalize();
+    const perp = new THREE.Vector3(-tan.z, 0, tan.x);
     const side = i % 2 === 0 ? 1 : -1;
-    const px = p.x + -tangent.z * 16 * side;
-    const pz = p.z + tangent.x * 16 * side;
-    if (getZoneTerrainHeight(px, pz, biome) < -0.5) continue;
-    const cottage = buildDetailedLandmark(
-      {
-        kind: i % 3 === 0 ? 'tower' : 'house',
-        x: px,
-        z: pz,
-        radius: 3.4,
-        color: i % 2 === 0 ? '#e6dac4' : '#d28967',
-      },
-      roofPbr,
-      woodPbr
-    );
-    cottage.position.set(px, getZoneTerrainHeight(px, pz, biome), pz);
-    cottage.rotation.y = Math.atan2(-tangent.x * side, -tangent.z * side);
-    zoneGroup.add(cottage);
-    colliderGrid.addCircle(px, pz, 4.2);
+    const dist = 12.5 + (i % 3) * 2.2;
+    const bx = p.x + perp.x * dist * side;
+    const bz = p.z + perp.z * dist * side;
+    const by = getZoneTerrainHeight(bx, bz, biome);
+    if (by < 0.05 || Math.hypot(bx, bz) < 22) continue;
+
+    const pick = buildingPool[i % buildingPool.length];
+    const yaw = Math.atan2(-perp.x * side, -perp.z * side);
+    const scale = 0.9 + rng() * 0.25;
+    placeSingleGlb(zoneGroup, pick.parts, bx, by, bz, yaw, scale, true);
+    colliderGrid.addCircle(bx, bz, 4.8 * scale);
   }
 
-  // Spread the 10 interactive role stations cleanly around the town + ~3.2 km loop road
+  // 3) Interactive role stations built from REAL GLB Market Stalls, Tent, Gazebo & Sign Posts!
   const placedStations = [];
   const stationVisuals = [];
   const rawStations = hub.stations ?? [];
@@ -223,61 +356,41 @@ export async function buildOpenWorldZone({
     let sx;
     let sz;
     if (i === 0) {
-      // Keep Map Board right in front of player spawn for immediate orientation
       sx = 0;
-      sz = 8;
+      sz = 7;
     } else if (i === rawStations.length - 1) {
-      // Departure Gate sits right along the northern overlook near the road connector
-      const depPt = curves.connector.getPoint(0.72);
-      sx = depPt.x + 8;
+      const depPt = curves.connector.getPoint(0.76);
+      sx = depPt.x;
       sz = depPt.z;
     } else {
-      // Distribute roles around the scenic 3.2 km loop so the journey visits every landmark!
-      const t = (i / (rawStations.length - 1)) * 0.92 + 0.04;
+      const t = (i / (rawStations.length - 1)) * 0.9 + 0.05;
       const p = curves.loop.getPoint(t);
-      const tan = curves.loop.getTangent(t);
+      const tan = curves.loop.getTangent(t).normalize();
       const side = i % 2 === 0 ? 1 : -1;
-      sx = p.x + -tan.z * 7.5 * side;
-      sz = p.z + tan.x * 7.5 * side;
+      sx = p.x + -tan.z * 8.2 * side;
+      sz = p.z + tan.x * 8.2 * side;
     }
     const sy = Math.max(getZoneTerrainHeight(sx, sz, biome), -0.1);
     const station = { ...baseSt, x: Math.round(sx), z: Math.round(sz) };
     placedStations.push(station);
 
     const color = new THREE.Color(station.color ?? '#0f6f86');
-    const kiosk = new THREE.Group();
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.15, 1.35, 0.35, 16),
-      new THREE.MeshStandardMaterial({
-        map: roadPbr.map,
-        normalMap: roadPbr.normalMap,
-        roughness: 0.9,
-      })
+    // Pick authentic GLB structure per role!
+    let stParts = loadedParts[cfg.models.stalls[i % cfg.models.stalls.length]];
+    if (station.role === 'health-guard') stParts = loadedParts[cfg.models.tent];
+    else if (station.role === 'photographer' || i === rawStations.length - 1)
+      stParts = loadedParts[cfg.models.viewpoint];
+    else if (station.role === 'leader' || station.role === 'navigator')
+      stParts = loadedParts[cfg.models.sign];
+
+    placeSingleGlb(zoneGroup, stParts, station.x, sy, station.z, i * 0.85, 1.05, true);
+    zoneGroup.add(
+      (() => {
+        const s = createContactShadow(2.4, 0.52);
+        s.position.set(station.x, sy + 0.05, station.z);
+        return s;
+      })()
     );
-    base.position.y = 0.175;
-    const stand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.85, 0.92, 1.85, 16),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.16 })
-    );
-    stand.position.y = 1.25;
-    const canopy = new THREE.Mesh(
-      new THREE.ConeGeometry(1.6, 1.0, 16),
-      new THREE.MeshStandardMaterial({
-        map: roofPbr.map,
-        normalMap: roofPbr.normalMap,
-        roughness: 0.72,
-      })
-    );
-    canopy.position.y = 2.65;
-    kiosk.add(base, stand, canopy, createContactShadow(1.85, 0.56));
-    kiosk.position.set(station.x, sy, station.z);
-    kiosk.traverse((c) => {
-      if (c.isMesh && c.renderOrder !== 1) {
-        c.castShadow = true;
-        c.receiveShadow = true;
-      }
-    });
-    zoneGroup.add(kiosk);
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(station.radius, station.radius + 0.45, 36),
@@ -285,7 +398,8 @@ export async function buildOpenWorldZone({
         color,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.72,
+        depthWrite: false,
       })
     );
     ring.rotation.x = -Math.PI / 2;
@@ -293,228 +407,148 @@ export async function buildOpenWorldZone({
     zoneGroup.add(ring);
 
     const beacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.5, 1),
+      new THREE.OctahedronGeometry(0.45, 1),
       new THREE.MeshStandardMaterial({
         color,
         emissive: color,
-        emissiveIntensity: 0.7,
+        emissiveIntensity: 0.75,
         roughness: 0.18,
       })
     );
-    beacon.position.set(station.x, sy + 4.1, station.z);
+    beacon.position.set(station.x, sy + 5.2, station.z);
     zoneGroup.add(beacon);
 
-    // Tall vertical light pillar so players can spot POIs across the 1.2 km valley!
-    const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.38, 22, 8, 1, true),
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.14,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    pillar.position.set(station.x, sy + 11.5, station.z);
-    zoneGroup.add(pillar);
-
-    const sign = createTextSprite(station.label, 'rgba(20,30,40,0.88)', '#ffffff');
-    sign.position.set(station.x, sy + 5.6, station.z);
-    sign.scale.set(5.4, 1.35, 1);
+    const sign = createTextSprite(station.label, 'rgba(18,28,38,0.9)', '#ffffff');
+    sign.position.set(station.x, sy + 6.4, station.z);
+    sign.scale.set(5.6, 1.4, 1);
     zoneGroup.add(sign);
 
-    stationVisuals.push({ ring, beacon, station, baseY: sy + 4.1 });
+    stationVisuals.push({ ring, beacon, station, baseY: sy + 5.2 });
   }
 
-  // Add North (Next Place) & South (Previous Place) highway transition gates!
+  // 4) North (Next Place) & South (Prev Place) Transition Gates built with real Gazebo + Signs
   const northEnd = curves.connector.getPoint(1);
   const southEnd = curves.connector.getPoint(0);
   const nextCfg = getZoneConfig(cfg.nextZoneId);
   const prevCfg = getZoneConfig(cfg.prevZoneId);
 
-  const northGate = buildTransitionGate(nextCfg.name, 'NEXT ZONE →', 0x0f766e);
-  northGate.position.set(
-    northEnd.x,
-    Math.max(getZoneTerrainHeight(northEnd.x, northEnd.z, biome), 0),
-    northEnd.z
-  );
-  zoneGroup.add(northGate);
-  placedStations.push({
-    id: `travel-${nextCfg.id}`,
-    role: 'travel',
-    targetZoneId: nextCfg.id,
-    label: `Road to ${nextCfg.name}`,
-    actionLabel: `Travel to ${nextCfg.name} →`,
-    color: '#0f766e',
-    x: northEnd.x,
-    z: northEnd.z,
-    radius: 5.5,
-    cost: 0,
-  });
+  function addZoneGate(pt, label, targetCfg, accentColor) {
+    const gy = Math.max(getZoneTerrainHeight(pt.x, pt.z, biome), 0);
+    placeSingleGlb(zoneGroup, loadedParts[cfg.models.viewpoint], pt.x, gy, pt.z, 0, 1.55, true);
+    const sprite = createTextSprite(label, 'rgba(15, 23, 34, 0.94)', '#ffe082');
+    sprite.position.set(pt.x, gy + 11.4, pt.z);
+    sprite.scale.set(10.5, 2.5, 1);
+    zoneGroup.add(sprite);
 
-  const southGate = buildTransitionGate(prevCfg.name, '← PREV ZONE', 0x4f46e5);
-  southGate.position.set(
-    southEnd.x,
-    Math.max(getZoneTerrainHeight(southEnd.x, southEnd.z, biome), 0),
-    southEnd.z
-  );
-  zoneGroup.add(southGate);
-  placedStations.push({
-    id: `travel-${prevCfg.id}`,
-    role: 'travel',
-    targetZoneId: prevCfg.id,
-    label: `Road to ${prevCfg.name}`,
-    actionLabel: `← Travel to ${prevCfg.name}`,
-    color: '#4f46e5',
-    x: southEnd.x,
-    z: southEnd.z,
-    radius: 5.5,
-    cost: 0,
-  });
-
-  // High-performance InstancedMesh forest (1,200 m valley filled with hundreds of SSS trees!)
-  const treeCount = lowQuality ? 260 : 620;
-  const dummy = new THREE.Object3D();
-  const leafColor =
-    cfg.accentTree === 'chinar' ? 0xb9380c : cfg.accentTree === 'palm' ? 0x2f855a : 0x2b613e;
-  const sssColor = cfg.accentTree === 'chinar' ? 0xff9b3a : 0x9ce05a;
-  const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.82 });
-  const leafMatTop = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(leafColor).offsetHSL(0.01, 0, 0.06),
-    roughness: 0.78,
-  });
-  if (!lowQuality) {
-    applySubsurfaceScattering(leafMat, sunDir, sssColor, 0.5);
-    applySubsurfaceScattering(leafMatTop, sunDir, sssColor, 0.58);
+    placedStations.push({
+      id: `travel-${targetCfg.id}`,
+      role: 'travel',
+      targetZoneId: targetCfg.id,
+      label: `Road to ${targetCfg.name}`,
+      actionLabel: label,
+      color: accentColor,
+      x: pt.x,
+      z: pt.z,
+      radius: 6.0,
+      cost: 0,
+    });
   }
-  const trunkMat = new THREE.MeshStandardMaterial({
-    color: cfg.accentTree === 'palm' ? 0x8f6b47 : 0x5c422c,
-    roughness: 0.92,
-  });
-  const trunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.24, 0.44, cfg.accentTree === 'palm' ? 8.2 : 4.2, 7),
-    trunkMat,
-    treeCount
-  );
-  const tier1 = new THREE.InstancedMesh(
-    cfg.accentTree === 'pine'
-      ? new THREE.ConeGeometry(3.6, 6.2, 8)
-      : new THREE.SphereGeometry(3.2, 9, 7),
-    leafMat,
-    treeCount
-  );
-  const tier2 = new THREE.InstancedMesh(
-    cfg.accentTree === 'pine'
-      ? new THREE.ConeGeometry(2.5, 4.8, 8)
-      : new THREE.SphereGeometry(2.2, 9, 7),
-    leafMatTop,
-    treeCount
-  );
+  addZoneGate(northEnd, `NEXT → ${nextCfg.name}`, nextCfg, '#0f766e');
+  addZoneGate(southEnd, `← PREV ${prevCfg.name}`, prevCfg, '#4f46e5');
 
-  let placedTrees = 0;
-  let attempts = 0;
-  while (placedTrees < treeCount && attempts < treeCount * 6) {
-    attempts += 1;
-    const x = (rng() - 0.5) * 1080;
-    const z = (rng() - 0.5) * 1080;
-    if (Math.hypot(x, z) < 38) continue;
-    const y = getZoneTerrainHeight(x, z, biome);
-    if (y < 0.2 || y > 46) continue;
-    if (isNearRoad(x, z, 9.5)) continue;
-    if (!colliderGrid.isClear(x, z, 3.0)) continue;
-
-    const scale = 0.85 + rng() * 0.95;
-    dummy.position.set(x, y + (cfg.accentTree === 'palm' ? 4.1 : 2.1) * scale, z);
-    dummy.rotation.set(0, rng() * Math.PI * 2, cfg.accentTree === 'palm' ? 0.08 : 0);
-    dummy.scale.setScalar(scale);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(placedTrees, dummy.matrix);
-
-    dummy.position.set(x, y + (cfg.accentTree === 'palm' ? 8.0 : 5.8) * scale, z);
-    dummy.scale.set(
-      scale * (cfg.accentTree === 'palm' ? 1.45 : 1),
-      scale * (cfg.accentTree === 'palm' ? 0.42 : 1),
-      scale * (cfg.accentTree === 'palm' ? 1.45 : 1)
-    );
-    dummy.updateMatrix();
-    tier1.setMatrixAt(placedTrees, dummy.matrix);
-
-    dummy.position.set(x, y + (cfg.accentTree === 'palm' ? 8.8 : 8.5) * scale, z);
-    dummy.scale.set(scale * 0.88, scale * (cfg.accentTree === 'palm' ? 0.35 : 1), scale * 0.88);
-    dummy.updateMatrix();
-    tier2.setMatrixAt(placedTrees, dummy.matrix);
-
-    colliderGrid.addCircle(x, z, 0.7 * scale);
-    placedTrees += 1;
-  }
-  trunks.count = placedTrees;
-  tier1.count = placedTrees;
-  tier2.count = placedTrees;
-  trunks.receiveShadow = true;
-  tier1.receiveShadow = true;
-  zoneGroup.add(trunks, tier1, tier2);
-
-  // Load real optimized Poly Haven CC0 GLB props & scatter via InstancedMesh!
-  onProgress?.(`Loading scanned ${cfg.name} rocks, lamps & foliage...`);
-  const allSlugs = [
-    ...cfg.models.rocks,
-    ...cfg.models.foliage,
-    cfg.models.lamp,
-    ...cfg.models.props,
-  ];
-  const uniqueSlugs = [...new Set(allSlugs)];
-  const loadedParts = {};
-  await Promise.all(
-    uniqueSlugs.map(async (slug) => {
-      loadedParts[slug] = await loadInstancedModelParts(slug, MODEL_HEIGHTS[slug] ?? 1.5);
-    })
-  );
-
-  // Scatter real scanned rocks & boulders with colliders
-  for (const slug of cfg.models.rocks) {
-    const parts = loadedParts[slug];
-    if (!parts) continue;
-    const target = lowQuality ? 28 : 65;
+  // 5) Diverse Biome-Specific REAL .GLB Trees (InstancedMesh, randomized Y-rot, tilt, 0.75x-1.35x!)
+  const treeSlugs = cfg.models.trees.filter((s) => loadedParts[s]);
+  const perTreeTarget = lowQuality ? 48 : 115;
+  for (const slug of treeSlugs) {
     const transforms = [];
-    for (let i = 0; i < target * 3 && transforms.length < target; i += 1) {
-      const x = (rng() - 0.5) * 980;
-      const z = (rng() - 0.5) * 980;
-      if (Math.hypot(x, z) < 30 || isNearRoad(x, z, 7.5)) continue;
+    for (let i = 0; i < perTreeTarget * 5 && transforms.length < perTreeTarget; i += 1) {
+      const x = (rng() - 0.5) * 1080;
+      const z = (rng() - 0.5) * 1080;
+      if (Math.hypot(x, z) < 34) continue;
       const y = getZoneTerrainHeight(x, z, biome);
-      if (y < -0.2) continue;
-      const scale = 0.7 + rng() * 1.15;
-      transforms.push({ x, y: y - 0.15, z, rotY: rng() * Math.PI * 2, scale });
-      if (slug === 'boulder_01' || slug === 'rock_07') {
-        colliderGrid.addCircle(x, z, 1.3 * scale);
+      if (y < 0.25 || y > 48) continue;
+      if (isNearRoad(x, z, 9.5)) continue;
+      if (!colliderGrid.isClear(x, z, 3.0)) continue;
+
+      const scale = 0.75 + rng() * 0.6;
+      transforms.push({
+        x,
+        y: y - 0.12,
+        z,
+        rotY: rng() * Math.PI * 2,
+        tiltX: (rng() - 0.5) * 0.08,
+        tiltZ: (rng() - 0.5) * 0.08,
+        scale,
+      });
+      colliderGrid.addCircle(x, z, 0.68 * scale);
+    }
+    addInstancedModelGroup(zoneGroup, loadedParts[slug], transforms, false);
+  }
+
+  // 6) Terraced Tea Garden rows (Darjeeling / Kerala!) using real GLB bushes!
+  const bushSlugs = cfg.models.bushes.filter((s) => loadedParts[s]);
+  if (cfg.hasTeaTerraces && bushSlugs.length > 0) {
+    const teaTransforms = [];
+    for (let row = 0; row < 12; row += 1) {
+      for (let col = 0; col < 18; col += 1) {
+        const tx = 85 + col * 7.5 + Math.sin(row * 0.6) * 4;
+        const tz = 45 + row * 9.0;
+        const ty = getZoneTerrainHeight(tx, tz, biome);
+        if (ty < 0.2 || isNearRoad(tx, tz, 6.5)) continue;
+        teaTransforms.push({
+          x: tx,
+          y: ty - 0.05,
+          z: tz,
+          rotY: rng() * Math.PI * 2,
+          sx: 1.55,
+          sy: 0.95 + rng() * 0.2,
+          sz: 1.15,
+        });
       }
     }
-    addInstancedModelGroup(zoneGroup, parts, transforms, !lowQuality && slug === 'boulder_01');
+    addInstancedModelGroup(zoneGroup, loadedParts[bushSlugs[0]], teaTransforms, false);
   }
 
-  // Scatter real scanned grass, ferns & shrubs near trails and meadows
-  for (const slug of cfg.models.foliage) {
+  // 7) Natural bushes, ferns, grass & Poly Haven boulders across meadows & slopes
+  for (const slug of [...bushSlugs, ...cfg.models.groundPlants]) {
     const parts = loadedParts[slug];
     if (!parts) continue;
-    const target = lowQuality ? 65 : 180;
+    const target = lowQuality ? 55 : 140;
     const transforms = [];
     for (let i = 0; i < target * 3 && transforms.length < target; i += 1) {
-      const t = rng();
-      const rp = curves.loop.getPoint(t);
-      const offset = 5.5 + rng() * 48;
+      const rp = curves.loop.getPoint(rng());
+      const off = 6.0 + rng() * 52;
       const ang = rng() * Math.PI * 2;
-      const x = rp.x + Math.cos(ang) * offset;
-      const z = rp.z + Math.sin(ang) * offset;
+      const x = rp.x + Math.cos(ang) * off;
+      const z = rp.z + Math.sin(ang) * off;
       const y = getZoneTerrainHeight(x, z, biome);
-      if (y < 0.05 || isNearRoad(x, z, 4.6)) continue;
-      transforms.push({ x, y, z, rotY: rng() * Math.PI * 2, scale: 0.75 + rng() * 0.9 });
+      if (y < 0.05 || isNearRoad(x, z, 4.8)) continue;
+      transforms.push({ x, y, z, rotY: rng() * Math.PI * 2, scale: 0.75 + rng() * 0.7 });
     }
     addInstancedModelGroup(zoneGroup, parts, transforms, false);
   }
 
-  // Line the ~3.2 km loop road with real scanned street lamps + warm volumetric light cones!
-  const lampParts = loadedParts[cfg.models.lamp];
+  for (const slug of cfg.models.rocks) {
+    const parts = loadedParts[slug];
+    if (!parts) continue;
+    const target = lowQuality ? 24 : 58;
+    const transforms = [];
+    for (let i = 0; i < target * 3 && transforms.length < target; i += 1) {
+      const x = (rng() - 0.5) * 980;
+      const z = (rng() - 0.5) * 980;
+      if (Math.hypot(x, z) < 28 || isNearRoad(x, z, 8.0)) continue;
+      const y = getZoneTerrainHeight(x, z, biome);
+      if (y < -0.2) continue;
+      const scale = 0.75 + rng() * 1.1;
+      transforms.push({ x, y: y - 0.15, z, rotY: rng() * Math.PI * 2, scale });
+      if (slug === 'boulder_01' || slug === 'rock_07') colliderGrid.addCircle(x, z, 1.3 * scale);
+    }
+    addInstancedModelGroup(zoneGroup, parts, transforms, !lowQuality && slug === 'boulder_01');
+  }
+
+  // 8) Road furniture: REAL GLB street lamps (+ volumetric cones), guardrails/fences, benches & signs
   const lampTransforms = [];
-  const lampCount = 46;
+  const lampCount = 52;
   for (let i = 0; i < lampCount; i += 1) {
     const t = i / lampCount;
     const p = curves.loop.getPoint(t);
@@ -524,15 +558,51 @@ export async function buildOpenWorldZone({
     const lz = p.z + tan.x * 4.8 * side;
     const ly = Math.max(getZoneTerrainHeight(lx, lz, biome), -0.1);
     lampTransforms.push({ x: lx, y: ly, z: lz, rotY: Math.atan2(tan.x, tan.z), scale: 1 });
-    if (!lowQuality && i % 2 === 0) {
+    if (!lowQuality && i % 3 === 0) {
       const cone = createLampLightCone(0xffdc8a);
-      cone.position.set(lx, ly + 2.4, lz);
+      cone.position.set(lx, ly + 2.6, lz);
       zoneGroup.add(cone);
     }
   }
-  addInstancedModelGroup(zoneGroup, lampParts, lampTransforms, false);
+  addInstancedModelGroup(zoneGroup, loadedParts[cfg.models.lamp], lampTransforms, false);
 
-  // Scatter benches, wooden crates, fire pits & lanterns around POIs
+  // Guardrail fences along scenic hillside bends
+  const fenceParts = loadedParts[cfg.models.fence];
+  if (fenceParts) {
+    const fenceTransforms = [];
+    for (let i = 0; i < 64; i += 1) {
+      const t = i / 64;
+      const p = curves.loop.getPoint(t);
+      const tan = curves.loop.getTangent(t).normalize();
+      const side = 1;
+      const fx = p.x + -tan.z * 4.5 * side;
+      const fz = p.z + tan.x * 4.5 * side;
+      const fy = Math.max(getZoneTerrainHeight(fx, fz, biome), -0.1);
+      fenceTransforms.push({ x: fx, y: fy, z: fz, rotY: Math.atan2(tan.x, tan.z), scale: 1.35 });
+    }
+    addInstancedModelGroup(zoneGroup, fenceParts, fenceTransforms, false);
+  }
+
+  // Benches, crates, lanterns, fire pits around stations
+  const benchParts = loadedParts[cfg.models.bench];
+  if (benchParts) {
+    const bTransforms = [];
+    for (let i = 0; i < placedStations.length; i += 1) {
+      const st = placedStations[i];
+      if (st.role === 'travel') continue;
+      const bx = st.x + Math.cos(i * 1.4) * 5.2;
+      const bz = st.z + Math.sin(i * 1.4) * 5.2;
+      bTransforms.push({
+        x: bx,
+        y: Math.max(getZoneTerrainHeight(bx, bz, biome), 0),
+        z: bz,
+        rotY: i * 1.4 + Math.PI / 2,
+        scale: 1,
+      });
+    }
+    addInstancedModelGroup(zoneGroup, benchParts, bTransforms, false);
+  }
+
   for (const slug of cfg.models.props) {
     const parts = loadedParts[slug];
     if (!parts) continue;
@@ -540,12 +610,36 @@ export async function buildOpenWorldZone({
     for (let i = 0; i < placedStations.length; i += 1) {
       const st = placedStations[i];
       if (st.role === 'travel') continue;
-      const ox = st.x + Math.cos(i * 1.9 + 0.6) * 4.6;
-      const oz = st.z + Math.sin(i * 1.9 + 0.6) * 4.6;
-      const oy = Math.max(getZoneTerrainHeight(ox, oz, biome), -0.1);
-      transforms.push({ x: ox, y: oy, z: oz, rotY: i * 1.1, scale: 1 });
+      const ox = st.x + Math.cos(i * 2.1 + 0.7) * 4.4;
+      const oz = st.z + Math.sin(i * 2.1 + 0.7) * 4.4;
+      transforms.push({
+        x: ox,
+        y: Math.max(getZoneTerrainHeight(ox, oz, biome), 0),
+        z: oz,
+        rotY: i * 1.1,
+        scale: 1,
+      });
     }
     addInstancedModelGroup(zoneGroup, parts, transforms, false);
+  }
+
+  // 9) Floating boats & sailboats in Goa ocean, Kerala backwaters & Kashmir Dal Lake!
+  if (cfg.water && cfg.models.boats.length > 0) {
+    for (let i = 0; i < 12; i += 1) {
+      const bSlug = cfg.models.boats[i % cfg.models.boats.length];
+      const bx = -240 + i * 44 + (rng() - 0.5) * 18;
+      const bz = biome === 'goa' ? -295 - rng() * 110 : -245 - rng() * 90;
+      placeSingleGlb(
+        zoneGroup,
+        loadedParts[bSlug],
+        bx,
+        cfg.water.y - 0.1,
+        bz,
+        rng() * Math.PI * 2,
+        1.25 + rng() * 0.45,
+        false
+      );
+    }
   }
 
   return {

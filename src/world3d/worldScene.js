@@ -4,8 +4,7 @@ import { MOVEMENT_CONFIG } from '../game/constants.js';
 import { findNearestStation, stepPlayerMovement } from '../game/movement.js';
 import { disposeZoneAssetBundle, loadHdriSky, loadPbrPack } from './assetManager.js';
 import { createAtmosphericParticles, createVolumetricSunShafts } from './atmosphereFx.js';
-import { createAvatarRig } from './avatarRig.js';
-import { addPrayerFlags } from './biomeBuilders.js';
+import { createGlbCharacterRig, ROLE_DEFAULT_CHARACTER } from './characterLoader.js';
 import { createThirdPersonCamera } from './cameraRig.js';
 import { createRealisticSkyDome } from './pbrTextures.js';
 import { createPostFxPipeline } from './postFx.js';
@@ -107,7 +106,11 @@ export function mountWorldScene({
   scene.add(sunShafts.group);
 
   const particles = createAtmosphericParticles(scene, cfg.weatherType, 96, lowQuality);
-  const avatar = createAvatarRig(initialRole, playerName);
+  const avatar = createGlbCharacterRig(
+    initialRole,
+    playerName,
+    ROLE_DEFAULT_CHARACTER[initialRole] ?? 'boy_1'
+  );
   scene.add(avatar.group);
 
   const postFx = createPostFxPipeline(renderer, scene, camRig.camera, biome, lowQuality);
@@ -237,10 +240,6 @@ export function mountWorldScene({
 
       activeHeightFn = zone.getHeight;
       scene.add(zone.group);
-
-      if (biome === 'darjeeling' || biome === 'himachal' || biome === 'arunachal') {
-        addPrayerFlags(scene);
-      }
 
       // Real-time planar water reflection for Goa ocean, Kerala backwaters & Kashmir Dal Lake!
       if (cfg.water) {
@@ -416,6 +415,9 @@ export function mountWorldScene({
     setRole(roleId) {
       avatar.setRole(roleId);
     },
+    setCharacter(charId) {
+      avatar.setCharacter(charId);
+    },
     showEmote(text) {
       avatar.showEmote(text);
     },
@@ -427,7 +429,11 @@ export function mountWorldScene({
         let entry = remotes.get(uid);
         const roleId = Object.keys(info.roles ?? {})[0] ?? 'leader';
         if (!entry) {
-          const rig = createAvatarRig(roleId, info.name ?? 'Friend');
+          const rig = createGlbCharacterRig(
+            roleId,
+            info.name ?? 'Friend',
+            ROLE_DEFAULT_CHARACTER[roleId] ?? 'boy_2'
+          );
           scene.add(rig.group);
           entry = {
             rig,
@@ -489,6 +495,8 @@ export function mountWorldScene({
       canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
       postFx.dispose();
+      avatar.dispose();
+      for (const entry of remotes.values()) entry.rig.dispose();
       waterReflector?.dispose?.();
       disposeZoneAssetBundle(assetBundle);
       disposeSceneResources(scene);
