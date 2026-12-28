@@ -318,6 +318,12 @@ body {
   background-color: var(--color-accent-soft);
 }
 
+.option-btn-selected {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  box-shadow: 0 0 0 2px rgba(15, 111, 134, 0.2);
+}
+
 .option-btn-disabled {
   opacity: 0.62;
   cursor: not-allowed;

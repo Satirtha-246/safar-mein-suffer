@@ -19,11 +19,20 @@ function formatTime(timestamp) {
  *   messages: Array<{ id: string, uid: string, text: string, sentAt?: number }>,
  *   players: Record<string, { name?: string }>,
  *   currentUid: string,
+ *   initialDraft?: string,
+ *   onDraftChange?: ((text: string) => void) | null,
  *   onSend: (text: string) => void | Promise<void>
  * }} params
  * @returns {HTMLElement}
  */
-export function renderChatBox({ messages, players, currentUid, onSend }) {
+export function renderChatBox({
+  messages,
+  players,
+  currentUid,
+  initialDraft = '',
+  onDraftChange = null,
+  onSend,
+}) {
   const section = document.createElement('section');
   section.className = 'chat-box';
   section.setAttribute('aria-label', 'Team chat');
@@ -81,13 +90,17 @@ export function renderChatBox({ messages, players, currentUid, onSend }) {
   input.maxLength = MAX_CHAT_LENGTH;
   input.placeholder = 'Message your group...';
   input.setAttribute('aria-label', 'Chat message');
+  input.value = initialDraft;
 
   const counter = document.createElement('span');
   counter.className = 'chat-counter';
-  counter.textContent = `0/${MAX_CHAT_LENGTH}`;
+  counter.textContent = `${initialDraft.length}/${MAX_CHAT_LENGTH}`;
 
   input.addEventListener('input', () => {
     counter.textContent = `${input.value.length}/${MAX_CHAT_LENGTH}`;
+    if (onDraftChange) {
+      onDraftChange(input.value);
+    }
   });
 
   const sendBtn = document.createElement('button');
@@ -105,6 +118,9 @@ export function renderChatBox({ messages, players, currentUid, onSend }) {
     try {
       await onSend(text);
       input.value = '';
+      if (onDraftChange) {
+        onDraftChange('');
+      }
       counter.textContent = `0/${MAX_CHAT_LENGTH}`;
     } finally {
       sendBtn.disabled = false;

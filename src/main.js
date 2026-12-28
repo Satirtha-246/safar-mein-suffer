@@ -59,6 +59,7 @@ let mode = 'home';
 let busy = false;
 let draftName = '';
 let draftCode = '';
+let draftChat = '';
 let unsubscribeRoom = null;
 let countdownTimer = null;
 let hostLocking = false;
@@ -515,6 +516,10 @@ function renderMultiplayer(layout) {
           return setReady(roomCode, ready);
         },
         onSendChat: (text) => sendChatMessage(roomCode, text),
+        chatDraft: draftChat,
+        onChatDraftChange: (value) => {
+          draftChat = value;
+        },
         onLockAndReveal: () => {
           playSfx('success');
           return lockDiscussionAndReveal(roomCode, room);
@@ -624,6 +629,7 @@ function renderMultiplayer(layout) {
         roleName,
         meters,
         selectedOption: null,
+        selectedOptionId: myVote,
         onSelectOption: (option) => {
           playSfx('tap');
           return submitVote(roomCode, roundId, option.id);
@@ -684,6 +690,10 @@ function renderMultiplayer(layout) {
         messages: toChatArray(room.chat),
         players,
         currentUid: uid,
+        initialDraft: draftChat,
+        onDraftChange: (value) => {
+          draftChat = value;
+        },
         onSend: (text) => sendChatMessage(roomCode, text),
       })
     );
@@ -814,7 +824,23 @@ function renderApp() {
     );
   }
 
+  const hadChatFocus = document.activeElement?.classList?.contains('chat-input') ?? false;
+  const prevCaret =
+    hadChatFocus && document.activeElement instanceof HTMLInputElement
+      ? document.activeElement.selectionStart
+      : null;
+
   root.replaceChildren(layout);
+
+  if (hadChatFocus) {
+    const nextInput = root.querySelector('.chat-input');
+    if (nextInput instanceof HTMLInputElement) {
+      nextInput.focus();
+      if (typeof prevCaret === 'number') {
+        nextInput.setSelectionRange(prevCaret, prevCaret);
+      }
+    }
+  }
 }
 
 appStore.subscribe(() => {
