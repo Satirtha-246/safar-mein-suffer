@@ -22,6 +22,9 @@ describe('database.rules.json security audit', () => {
     expect(room['.read']).toContain('auth != null');
     expect(room.settings['.write']).toContain('meta/hostId');
     expect(room.state['.write']).toContain('meta/hostId');
+    expect(room.state.stage['.validate']).toContain('planning-room');
+    expect(room.state.stage['.validate']).toContain('darjeeling');
+    expect(room.state.stage['.validate']).toContain('return-report');
 
     // Non-host cannot overwrite existing players/$uid node (blocks role tampering!)
     expect(player['.write']).toContain('!data.exists()');
@@ -31,6 +34,10 @@ describe('database.rules.json security audit', () => {
     // Only host can write OR validate non-empty roles
     expect(player.roles['.write']).toContain('meta/hostId');
     expect(player.roles['.validate']).toContain('meta/hostId');
+
+    // Pos bounds match the +/-600 m Darjeeling map
+    expect(player.pos['.validate']).toContain('-600');
+    expect(player.pos['.validate']).toContain('600');
 
     // Reconnecting/existing players can still update their own allowed fields
     for (const field of ['name', 'choice', 'connected', 'ready', 'lastSeen', 'pos']) {

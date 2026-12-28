@@ -54,7 +54,7 @@ function toChatArray(chatMap = {}) {
  *   onChange: () => void
  * }} hooks
  */
-export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
+export function createNetController({ onEnterRoom, onLeaveRoom, onEnterShared3D, onChange }) {
   let busy = false;
   let draftName = '';
   let draftCode = '';
@@ -246,25 +246,35 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
     const me = players[uid] ?? {};
 
     if (phase === 'lobby') {
-      return [
-        renderLobbyScreen({
-          roomCode,
-          room,
-          currentUid: uid,
-          isHost,
-          onUpdateSettings: (patch) => updateSettings(roomCode, patch),
-          onQuickStart: async () => {
-            playSfx('tap');
-            await updateSettings(roomCode, DEFAULT_SETTINGS);
-            await startDiscussion(roomCode, { ...room, settings: DEFAULT_SETTINGS }, serverNow());
-          },
-          onStartDiscussion: () => {
-            playSfx('tap');
-            return startDiscussion(roomCode, room, serverNow());
-          },
-          onLeave: leaveRoom,
-        }),
-      ];
+      const lobbyNode = renderLobbyScreen({
+        roomCode,
+        room,
+        currentUid: uid,
+        isHost,
+        onUpdateSettings: (patch) => updateSettings(roomCode, patch),
+        onQuickStart: async () => {
+          playSfx('tap');
+          await updateSettings(roomCode, DEFAULT_SETTINGS);
+          await startDiscussion(roomCode, { ...room, settings: DEFAULT_SETTINGS }, serverNow());
+        },
+        onStartDiscussion: () => {
+          playSfx('tap');
+          return startDiscussion(roomCode, room, serverNow());
+        },
+        onLeave: leaveRoom,
+      });
+      if (onEnterShared3D) {
+        const mp3dBtn = document.createElement('button');
+        mp3dBtn.type = 'button';
+        mp3dBtn.className = 'btn btn-secondary';
+        mp3dBtn.textContent = 'Enter 3D Darjeeling Together';
+        mp3dBtn.addEventListener('click', () => {
+          playSfx('success');
+          onEnterShared3D({ roomCode, uid, room });
+        });
+        return [lobbyNode, mp3dBtn];
+      }
+      return [lobbyNode];
     }
 
     if (phase === 'discussion') {

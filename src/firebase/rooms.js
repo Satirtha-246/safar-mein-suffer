@@ -10,6 +10,7 @@ import {
   update,
 } from 'firebase/database';
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from '../game/roomCode.js';
+import { isValidStage, quantizeTransform } from '../game/stages.js';
 import { ensureSignedIn } from './auth.js';
 import { getFirebaseServices } from './config.js';
 
@@ -118,6 +119,7 @@ export async function createRoom(name, settings = {}) {
       },
       state: {
         phase: 'lobby',
+        stage: 'planning-room',
         destination: null,
         day: 1,
         slot: 'morning',
@@ -330,6 +332,19 @@ export async function writePlayerRoles(code, assignedByUid) {
 }
 
 /**
+ * Update the server-synced team journey stage (host only per database rules).
+ * @param {string} code
+ * @param {string} stageId
+ */
+export async function setStage(code, stageId) {
+  if (!isValidStage(stageId)) {
+    throw new Error(`Invalid stage "${stageId}".`);
+  }
+  const { db } = getFirebaseServices();
+  await set(ref(db, `rooms/${normalizeRoomCode(code)}/state/stage`), stageId);
+}
+
+/**
  * Broadcast quantized player coordinates for live 3D multiplayer sync (~8 Hz).
  * @param {string} code
  * @param {string} uid
@@ -337,11 +352,17 @@ export async function writePlayerRoles(code, assignedByUid) {
  */
 export async function updatePlayerTransform(code, uid, pos) {
   const { db } = getFirebaseServices();
-  await set(ref(db, `rooms/${normalizeRoomCode(code)}/players/${uid}/pos`), {
-    x: Math.round(pos.x * 20) / 20,
-    z: Math.round(pos.z * 20) / 20,
-    yaw: Math.round(pos.yaw * 100) / 100,
-  });
+  await set(ref(db, `rooms/${normalizeRoomCode(code)}/players/${uid}/pos`), quantizeTransform(pos));
+}
+
+/**
+ * Remove the local player's position node on explicit leave (so stale avatars clear quickly).
+ * @param {string} code
+ * @param {string} uid
+ */
+export async function clearPlayerTransform(code, uid) {
+  const { db } = getFirebaseServices();
+  await set(ref(db, `rooms/${normalizeRoomCode(code)}/players/${uid}/pos`), null);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { HUB_BY_ID } from '../content/hubs/index.js';
 import missionsData from '../content/missions.json' with { type: 'json' };
 import rolesV2 from '../content/rolesV2.json' with { type: 'json' };
+import { clearPlayerTransform, setStage, updatePlayerTransform } from '../firebase/rooms.js';
 import {
   calculateStartingEconomy,
   calculateV2Score,
@@ -8,6 +9,7 @@ import {
 } from '../game/economy.js';
 import { clampMeter } from '../game/meters.js';
 import { createRng } from '../game/rng.js';
+import { getNextStage, getStageMeta, shouldSendTransform } from '../game/stages.js';
 import { savePostcard } from '../storage/albumDb.js';
 import { playSfx } from '../ui/audio.js';
 import { renderVirtualJoystick } from '../ui/components/joystick.js';
@@ -86,6 +88,49 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let haggleRaf = 0;
   let minimap = null;
   let zoneLoopLabel = '';
+  let mpSession = null; // { roomCode, uid, room }
+  let lastSentPos = null;
+  let lastSentAt = 0;
+  let stagePill = null;
+  let nextStageBtn = null;
+
+  function syncRoomUi() {
+    if (!mpSession?.room) {
+      if (stagePill) stagePill.hidden = true;
+      if (nextStageBtn) nextStageBtn.hidden = true;
+      return;
+    }
+    const stageId = mpSession.room.state?.stage ?? 'planning-room';
+    const meta = getStageMeta(stageId);
+    const players = mpSession.room.players ?? {};
+    const onlineCount = Object.values(players).filter((p) => p.connected !== false).length;
+    const isHost = mpSession.room.meta?.hostId === mpSession.uid;
+
+    if (stagePill) {
+      stagePill.hidden = false;
+      stagePill.textContent = `${meta.label} · ${onlineCount}/${Object.keys(players).length} online`;
+    }
+    if (nextStageBtn) {
+      const nextId = getNextStage(stageId);
+      nextStageBtn.hidden = !isHost || !nextId;
+      if (nextId) {
+        nextStageBtn.textContent = `Next: ${getStageMeta(nextId).label} →`;
+      }
+    }
+  }
+
+  function syncRoom(room) {
+    if (!mpSession) return;
+    if (!room) {
+      showToast('Room closed — returning home.');
+      stop();
+      onExit();
+      return;
+    }
+    mpSession.room = room;
+    rendererHandle?.syncRemotePlayers?.(room.players ?? {}, mpSession.uid);
+    syncRoomUi();
+  }
 
   function syncInput() {
     if (!rendererHandle) return;
@@ -568,9 +613,20 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
         container: sceneLayer,
         hub,
         initialRole: activeRole,
-        playerName: 'You',
+        playerName: mpSession?.room?.players?.[mpSession.uid]?.name ?? 'You',
         lowQuality: false,
         onProgress: (msg) => showToast(msg),
+        onTransform: mpSession
+          ? (pos) => {
+              const now = performance.now();
+              if (!shouldSendTransform(lastSentPos, pos, now, lastSentAt)) {
+                return;
+              }
+              lastSentPos = { x: pos.x, z: pos.z, yaw: pos.yaw };
+              lastSentAt = now;
+              updatePlayerTransform(mpSession.roomCode, mpSession.uid, pos).catch(() => {});
+            }
+          : undefined,
         onZoneLoaded: (info) => {
           const mins = Math.max(1, Math.round(info.loopLength / (5.2 * 60)));
           zoneLoopLabel = ` · ${(info.loopLength / 1000).toFixed(1)} km loop (~${mins} min)`;
@@ -583,6 +639,9 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
           showToast(
             `${info.zoneName} · ${(info.loopLength / 1000).toFixed(1)} km (~${mins} min) · Secret: ${mission.text}`
           );
+          if (mpSession?.room) {
+            rendererHandle?.syncRemotePlayers?.(mpSession.room.players ?? {}, mpSession.uid);
+          }
           refreshHud();
         },
         onStationChange: (st) => {
@@ -719,6 +778,26 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     dangerBanner.className = 'world-danger-banner';
     dangerBanner.hidden = true;
 
+    const mpRow = document.createElement('div');
+    mpRow.className = 'world-role-row';
+    stagePill = document.createElement('span');
+    stagePill.className = 'world-pill';
+    stagePill.hidden = true;
+    nextStageBtn = document.createElement('button');
+    nextStageBtn.type = 'button';
+    nextStageBtn.className = 'mute-btn';
+    nextStageBtn.hidden = true;
+    nextStageBtn.addEventListener('click', () => {
+      if (!mpSession?.room) return;
+      const nextId = getNextStage(mpSession.room.state?.stage ?? 'planning-room');
+      if (nextId) {
+        playSfx('success');
+        setStage(mpSession.roomCode, nextId).catch(() => {});
+      }
+    });
+    mpRow.append(stagePill, nextStageBtn);
+    syncRoomUi();
+
     debugEl = document.createElement('div');
     debugEl.className = 'world-debug';
 
@@ -767,6 +846,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     controlsRow.append(joystick, rightBtns);
     wrap.append(
       topRow,
+      mpRow,
       roleRow,
       emoteRow,
       dangerBanner,
@@ -783,6 +863,9 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     hub = HUB_BY_ID[options.hubId] ?? HUB_BY_ID.darjeeling;
     difficulty = options.difficulty ?? 'normal';
     activeRole = options.roleId ?? 'leader';
+    mpSession = options.mpSession ?? null;
+    lastSentPos = null;
+    lastSentAt = 0;
     rng = createRng(`${hub.id}-${Date.now()}`);
     startEcon = calculateStartingEconomy(hub.baseBudget, difficulty);
     mission =
@@ -810,6 +893,10 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   }
 
   function stop() {
+    if (mpSession) {
+      clearPlayerTransform(mpSession.roomCode, mpSession.uid).catch(() => {});
+      mpSession = null;
+    }
     active = false;
     closeModal();
     if (staminaPoll) {
@@ -827,5 +914,5 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     worldHudRoot = null;
   }
 
-  return { start, stop };
+  return { start, stop, syncRoom };
 }

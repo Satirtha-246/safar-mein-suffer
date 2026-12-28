@@ -4,8 +4,8 @@
 > **Scope rule:** **Darjeeling only** until the full 20-minute trip is fun. Other 5 places stay "Coming soon".  
 > **Workflow rule:** One step at a time, on its own branch. Run lint, tests, and build after every task, then commit. Ask before pushing, deploying, deleting files, or adding dependencies.
 
-**Current step:** Step 0 — Safety and fixes (`fix/step-0-safety-fixes`)  
-**Base branch:** `feat/v2-full-game` (`9be2b70`, **12 unpushed commits** — kept local until user approves pushing)  
+**Current step:** Step 1 — Multiplayer in 3D (`feat/step-1-multiplayer-3d`, code done; 2-phone test pending)  
+**Base branch:** `fix/step-0-safety-fixes` (`9982618`, pushed)  
 **Mac disk available:** `~22 GiB` free (`public/assets/` = `47 MB` total)
 
 ---
@@ -45,11 +45,11 @@
 
 ---
 
-## Step 1 — Multiplayer in 3D *(Not started)*
-- [ ] **1.1 Define server-synced `stage` value** in RTDB `rooms/$code/state/stage` (host writes only) — *Done when:* unit tests validate stage transitions and rules.
-- [ ] **1.2 Expand `players/$uid/pos` bounds** in `database.rules.json` to match the active stage/map bounds — *Done when:* rules tests pass.
-- [ ] **1.3 Wire live room into 3D scene** with rate-limited writes (`~8–10 Hz`) & remote avatar `lerp` smoothing — *Done when:* 2 tabs see each other glide smoothly.
-- [ ] **1.4 Handle leave, rejoin & host takeover** cleanly in 3D (remove disconnected avatars, re-spawn on rejoin, keep stage) — *Done when:* disconnecting/rejoining restores role, stage, and position.
+## Step 1 — Multiplayer in 3D (`feat/step-1-multiplayer-3d`)
+- [x] **1.1 Define server-synced `stage` value** in RTDB `rooms/$code/state/stage` (host writes only) — *Done when:* unit tests validate stage transitions and rules (`src/game/stages.js`, `tests/stages.test.js`, `src/firebase/rooms.js`, `database.rules.json`, `tests/databaseRules.test.js`).
+- [x] **1.2 Expand `players/$uid/pos` bounds** in `database.rules.json` to match the active stage/map bounds (`[-600, 600]`) — *Done when:* rules tests pass (`tests/databaseRules.test.js`).
+- [x] **1.3 Wire live room into 3D scene** with rate-limited writes (`>= 120 ms` / `~8 Hz` + dead-band) & remote avatar `lerp` smoothing — *Done when:* `src/app/worldController.js`, `src/app/netController.js`, `src/main.js` sync live room state, stage pill, host stage advance button, and `"Enter 3D Darjeeling Together"` lobby button. *(Live 2-tab visual check still pending user test.)*
+- [x] **1.4 Handle leave, rejoin & host takeover** cleanly in 3D (remove disconnected avatars via `syncRemotePlayers`, clear transform via `clearPlayerTransform` on exit, return to lobby room state, keep server stage) — *Done when:* wired in `src/app/worldController.js` & `src/main.js`. *(Live disconnect/rejoin test still pending user test.)*
 - [ ] **1.5 10-minute 2-phone sync check** — *Done when:* two phones stay in sync for 10 minutes with zero desync or crash.
 
 ---

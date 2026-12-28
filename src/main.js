@@ -38,6 +38,16 @@ const solo = createSoloController({
 const net = createNetController({
   onEnterRoom: () => router.setMode('multiplayer'),
   onLeaveRoom: () => router.setMode('home'),
+  onEnterShared3D: (mpSession) => {
+    const myRoles = Object.keys(mpSession.room?.players?.[mpSession.uid]?.roles ?? {});
+    router.setMode('world3d');
+    world?.start({
+      hubId: 'darjeeling',
+      roleId: myRoles[0] ?? 'leader',
+      difficulty: mpSession.room?.settings?.budget ?? 'normal',
+      mpSession,
+    });
+  },
   onChange: renderApp,
 });
 
@@ -45,7 +55,10 @@ const world = shell
   ? createWorldController({
       sceneLayer: shell.sceneLayer,
       hudLayer: shell.hudLayer,
-      onExit: () => router.setMode('home'),
+      onExit: () => {
+        const hasRoom = Boolean(appStore.getState().roomCode);
+        router.setMode(hasRoom ? 'multiplayer' : 'home');
+      },
     })
   : null;
 
@@ -148,7 +161,10 @@ function renderApp() {
 
 if (shell) shell.hudLayer.append(topBar);
 router.subscribe(renderApp);
-appStore.subscribe(() => {
+appStore.subscribe((state) => {
+  if (router.getMode() === 'world3d' && state.roomCode) {
+    world?.syncRoom(state.room);
+  }
   if (router.getMode() === 'multiplayer' || router.getMode() === 'home') {
     renderApp();
   }
