@@ -28,9 +28,9 @@
 
 - [x] **0.1 Audit git status & unpushed commits** — *Done when:* branch, status, and all 12 unpushed commits are listed and push waits for approval.
 - [x] **0.2 Create `docs/JOURNEY_PROGRESS.md`** — *Done when:* Steps 0–7 have atomic tasks with "done when" tests and conflicts are listed.
-- [ ] **0.3 Fix multiplayer timer (`Date.now()` vs server time)** — *Done when:* `src/host/engine.js` computes deadlines from passed `serverNow()` (via `computeDeadline`), `src/app/netController.js` passes `serverNow()`, and `tests/hostTimer.test.js` passes with a skewed local clock.
-- [ ] **0.4 Fix `database.rules.json` role-tampering bug** — *Done when:* non-host players cannot edit `players/$uid/roles` (neither directly nor on join), while create/join/reconnect/ready/presence/`pos` still work; `tests/databaseRules.test.js` verifies all rules.
-- [ ] **0.5 Audit broken/unfinished items in 3D build** — *Done when:* all known gaps and untested items are logged honestly below (zero unrequested features added).
+- [x] **0.3 Fix multiplayer timer (`Date.now()` vs server time)** — *Done when:* `src/host/engine.js` computes deadlines from passed `serverNow()` (via `computeDeadline`), `src/app/netController.js` passes `serverNow()`, and `tests/hostTimer.test.js` passes with a skewed local clock.
+- [x] **0.4 Fix `database.rules.json` role-tampering bug** — *Done when:* non-host players cannot edit `players/$uid/roles` (neither directly nor on join), while create/join/reconnect/ready/presence/`pos` still work; `tests/databaseRules.test.js` verifies all rules.
+- [x] **0.5 Audit broken/unfinished items in 3D build** — *Done when:* all known gaps and untested items are logged honestly below (zero unrequested features added).
 
 ### Current 3D Build Audit (Broken / Unfinished / Untested)
 1. **Multiplayer NOT wired to 3D:** `src/app/worldController.js` runs solo locally. `updatePlayerTransform()` and `syncRemotePlayers()` exist, unused in live rooms.
