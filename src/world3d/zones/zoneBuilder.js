@@ -8,7 +8,17 @@ import {
   getZoneRoadCurves,
   getZoneTerrainHeight,
 } from '../openWorldTerrain.js';
+import {
+  buildBatasiaSpiralLoop,
+  buildKanchenjungaRange,
+  buildRockGardenWaterfall,
+  DARJEELING_LANDMARKS,
+  getDarjeelingRealHeight,
+  getDarjeelingRoadCurves,
+} from '../darjeelingRealMap.js';
+import { buildRestrictedZoneVisuals, DARJEELING_RESTRICTED_ZONES } from '../restrictedZones.js';
 import { createTextSprite } from '../textures.js';
+import { buildDrivableVehicle } from '../vehicles.js';
 import { getZoneConfig, OPEN_WORLD_HALF_EXTENT } from './zoneConfig.js';
 
 const MODEL_HEIGHTS = {
@@ -237,6 +247,9 @@ export async function buildOpenWorldZone({
 }) {
   const cfg = getZoneConfig(zoneId);
   const biome = cfg.id;
+  if (biome === 'darjeeling') {
+    return buildRealDarjeelingZone({ cfg, terrainPbr, roadPbr, lowQuality, onProgress });
+  }
   const rng = makeFastRng(cfg.order * 9187 + 42);
   const zoneGroup = new THREE.Group();
   const colliderGrid = new SpatialColliderGrid(24, OPEN_WORLD_HALF_EXTENT);
@@ -652,5 +665,457 @@ export async function buildOpenWorldZone({
     stations: placedStations,
     stationVisuals,
     getHeight: (x, z) => getZoneTerrainHeight(x, z, biome),
+  };
+}
+
+/**
+ * Dedicated REAL-WORLD DARJEELING zone builder matching Google Maps / OSM geography:
+ * Ghum Station -> Batasia Loop (spiral railway!) -> Happy Valley Tea Garden (terraced slopes!)
+ * -> Mall Road / Chowrasta -> Peace Pagoda -> HMI & Zoo -> Lepchajagat dense forest
+ * -> Rock Garden (steep hairpins + waterfall!) -> Tiger Hill Summit (Kanchenjunga snow peaks!).
+ */
+async function buildRealDarjeelingZone({ cfg, terrainPbr, roadPbr, lowQuality, onProgress }) {
+  const rng = makeFastRng(1835 + 42);
+  const zoneGroup = new THREE.Group();
+  const colliderGrid = new SpatialColliderGrid(24, OPEN_WORLD_HALF_EXTENT);
+  const getH = getDarjeelingRealHeight;
+
+  onProgress?.('Building real-world Darjeeling elevation & Kanchenjunga peaks...');
+  const djCurves = getDarjeelingRoadCurves();
+
+  // 3x3 chunked 1,200x1,200 m real-world Darjeeling terrain mesh
+  const chunkSize = 400;
+  const segsPerChunk = lowQuality ? 40 : 64;
+  const terrainMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: terrainPbr.map,
+    normalMap: terrainPbr.normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: terrainPbr.roughnessMap,
+    aoMap: terrainPbr.aoMap,
+    aoMapIntensity: 0.72,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  const grassCol = new THREE.Color('#6f9f63');
+  const teaCol = new THREE.Color('#478f46');
+  const forestCol = new THREE.Color('#345e3d');
+  const rockCol = new THREE.Color('#6e767d');
+  const snowCol = new THREE.Color('#f4f8fc');
+  const tmp = new THREE.Color();
+
+  for (let gx = -1; gx <= 1; gx += 1) {
+    for (let gz = -1; gz <= 1; gz += 1) {
+      const geo = new THREE.PlaneGeometry(chunkSize, chunkSize, segsPerChunk, segsPerChunk);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const uvs = geo.attributes.uv;
+      const colors = new Float32Array(pos.count * 3);
+      const ox = gx * chunkSize;
+      const oz = gz * chunkSize;
+
+      for (let i = 0; i < pos.count; i += 1) {
+        const wx = pos.getX(i) + ox;
+        const wz = pos.getZ(i) + oz;
+        const wy = getH(wx, wz);
+        pos.setY(i, wy);
+        uvs.setXY(i, wx / 24, wz / 24);
+
+        const teaDist = Math.hypot(wx - 220, wz - 80);
+        const forestDist = Math.hypot(wx + 360, wz - 120);
+        if (wy > 68) {
+          tmp.copy(rockCol).lerp(snowCol, Math.min(1, (wy - 68) / 24));
+        } else if (teaDist < 125) {
+          tmp.copy(teaCol).lerp(grassCol, 0.25);
+        } else if (forestDist < 150) {
+          tmp.copy(forestCol);
+        } else if (wy < -6) {
+          tmp.copy(rockCol).lerp(forestCol, 0.35);
+        } else {
+          tmp.copy(grassCol).lerp(forestCol, Math.max(0, Math.min(1, (wy - 18) / 48)));
+        }
+        colors[i * 3] = tmp.r;
+        colors[i * 3 + 1] = tmp.g;
+        colors[i * 3 + 2] = tmp.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      const chunk = new THREE.Mesh(geo, terrainMat);
+      chunk.position.set(ox, 0, oz);
+      chunk.receiveShadow = true;
+      zoneGroup.add(chunk);
+    }
+  }
+
+  // Real asphalt mountain road ribbons connecting all 10 Darjeeling landmarks!
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: roadPbr.map,
+    normalMap: roadPbr.normalMap,
+    normalScale: new THREE.Vector2(1.3, 1.3),
+    roughnessMap: roadPbr.roughnessMap,
+    aoMap: roadPbr.aoMap,
+    aoMapIntensity: 0.85,
+    roughness: 0.9,
+    metalness: 0.04,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const allRoadCurves = [djCurves.mainHillCart, djCurves.teaLoop, djCurves.westForestLoop];
+  const roadSamples = [];
+
+  for (const curve of allRoadCurves) {
+    const segs = 160;
+    const width = 7.4;
+    const pos = [];
+    const uvs = [];
+    const idx = [];
+    const len = curve.getLength();
+    for (let i = 0; i <= segs; i += 1) {
+      const t = i / segs;
+      const p = curve.getPoint(t);
+      const tan = curve.getTangent(t).normalize();
+      const perp = new THREE.Vector3(-tan.z, 0, tan.x);
+      roadSamples.push(p);
+
+      const left = p.clone().addScaledVector(perp, width / 2);
+      const right = p.clone().addScaledVector(perp, -width / 2);
+      const maxY = Math.max(getH(left.x, left.z), getH(right.x, right.z));
+      left.y = maxY + 0.22;
+      right.y = maxY + 0.22;
+      pos.push(left.x, left.y, left.z, right.x, right.y, right.z);
+      uvs.push(0, (t * len) / 8, 1, (t * len) / 8);
+      if (i < segs) {
+        const b = i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+    const rGeo = new THREE.BufferGeometry();
+    rGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    rGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    rGeo.setIndex(idx);
+    rGeo.computeVertexNormals();
+    const roadMesh = new THREE.Mesh(rGeo, roadMat);
+    roadMesh.receiveShadow = true;
+    zoneGroup.add(roadMesh);
+  }
+
+  function isNearRoad(x, z, clear = 8.2) {
+    const r2 = clear * clear;
+    for (let i = 0; i < roadSamples.length; i += 2) {
+      const dx = x - roadSamples[i].x;
+      const dz = z - roadSamples[i].z;
+      if (dx * dx + dz * dz < r2) return true;
+    }
+    return false;
+  }
+
+  // Iconic Darjeeling physical geography features!
+  buildBatasiaSpiralLoop(zoneGroup);
+  buildKanchenjungaRange(zoneGroup);
+  const waterfallFx = buildRockGardenWaterfall(zoneGroup);
+  addRoadPrayerFlags(zoneGroup, djCurves.mainHillCart, 'darjeeling', [0.08, 0.34, 0.56, 0.85]);
+
+  // Pre-load ALL Darjeeling GLB models in parallel!
+  const allSlugs = [
+    ...cfg.models.trees,
+    ...cfg.models.bushes,
+    ...cfg.models.groundPlants,
+    ...cfg.models.rocks,
+    ...cfg.models.buildings,
+    cfg.models.stationHall,
+    cfg.models.tower,
+    cfg.models.viewpoint,
+    ...cfg.models.stalls,
+    cfg.models.tent,
+    cfg.models.lamp,
+    cfg.models.fence,
+    cfg.models.bench,
+    cfg.models.sign,
+    ...cfg.models.props,
+  ].filter(Boolean);
+  const uniqueSlugs = [...new Set(allSlugs)];
+  onProgress?.(`Loading ${uniqueSlugs.length} real Darjeeling GLB assets...`);
+  const loadedParts = {};
+  await Promise.all(
+    uniqueSlugs.map(async (slug) => {
+      loadedParts[slug] = await loadInstancedModelParts(slug, MODEL_HEIGHTS[slug] ?? 2.0);
+    })
+  );
+
+  // Place real Darjeeling landmark buildings & 10 interactive stations!
+  const placedStations = [];
+  const stationVisuals = [];
+
+  for (let i = 0; i < DARJEELING_LANDMARKS.length; i += 1) {
+    const lm = DARJEELING_LANDMARKS[i];
+    const sy = getH(lm.x, lm.z);
+    const station = {
+      id: lm.id,
+      role: lm.role,
+      label: lm.name,
+      actionLabel: lm.actionLabel,
+      color: lm.color,
+      x: lm.x,
+      z: lm.z,
+      radius: 4.2,
+      cost: lm.cost,
+      scamChance: lm.scamChance,
+      isRentalHub: lm.isRentalHub,
+    };
+    placedStations.push(station);
+
+    // Authentic GLB structure per iconic Darjeeling landmark!
+    let mainSlug = cfg.models.stalls[i % cfg.models.stalls.length];
+    if (lm.id === 'ghum-station') mainSlug = cfg.models.stationHall;
+    else if (lm.id === 'batasia-loop' || lm.id === 'tiger-hill' || lm.id === 'rock-garden')
+      mainSlug = cfg.models.viewpoint;
+    else if (lm.id === 'peace-pagoda') mainSlug = cfg.models.tower;
+    else if (lm.id === 'mall-road') mainSlug = 'buildings/wide_2story';
+    else if (lm.id === 'hmi-zoo') mainSlug = 'buildings/balcony_3story';
+    else if (lm.id === 'lepchajagat') mainSlug = 'buildings/cottage_2';
+
+    placeSingleGlb(
+      zoneGroup,
+      loadedParts[mainSlug],
+      lm.x - 9,
+      getH(lm.x - 9, lm.z),
+      lm.z,
+      0.25,
+      1.15
+    );
+    colliderGrid.addCircle(lm.x - 9, lm.z, 5.2);
+
+    const color = new THREE.Color(lm.color);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(3.4, 4.0, 36),
+      new THREE.MeshBasicMaterial({
+        color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(lm.x, sy + 0.3, lm.z);
+    zoneGroup.add(ring);
+
+    const beacon = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.5, 1),
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.8,
+        roughness: 0.18,
+      })
+    );
+    beacon.position.set(lm.x, sy + 5.8, lm.z);
+    zoneGroup.add(beacon);
+
+    const sign = createTextSprite(lm.name, 'rgba(18,28,38,0.92)', '#ffe082');
+    sign.position.set(lm.x, sy + 7.2, lm.z);
+    sign.scale.set(7.4, 1.85, 1);
+    zoneGroup.add(sign);
+
+    stationVisuals.push({ ring, beacon, station, baseY: sy + 5.8 });
+  }
+
+  // Bustling Mall Road / Chowrasta town cluster + Happy Valley Tea Factory building!
+  const buildingPool = cfg.models.buildings.map((s) => loadedParts[s]).filter(Boolean);
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    const d = i < 8 ? 22 : 42;
+    const bx = Math.cos(a) * d;
+    const bz = Math.sin(a) * d;
+    if (isNearRoad(bx, bz, 8.5)) continue;
+    placeSingleGlb(
+      zoneGroup,
+      buildingPool[i % buildingPool.length],
+      bx,
+      getH(bx, bz),
+      bz,
+      a + Math.PI,
+      0.95 + rng() * 0.2
+    );
+    colliderGrid.addCircle(bx, bz, 5.0);
+  }
+  // Tea Factory building at Happy Valley restricted interior (256, 102)
+  placeSingleGlb(
+    zoneGroup,
+    loadedParts['buildings/wide_2story'],
+    256,
+    getH(256, 102),
+    102,
+    0.5,
+    1.45
+  );
+  colliderGrid.addCircle(256, 102, 6.2);
+
+  // Clustered Ghum Station & Lepchajagat wooden homestays
+  for (const [hx, hz, s] of [
+    [-22, 345, 1.05],
+    [22, 350, 1.0],
+    [-345, 100, 1.05],
+    [-380, 138, 0.95],
+    [-330, 152, 1.1],
+  ]) {
+    placeSingleGlb(
+      zoneGroup,
+      buildingPool[Math.floor(rng() * buildingPool.length)],
+      hx,
+      getH(hx, hz),
+      hz,
+      rng() * 3,
+      s
+    );
+    colliderGrid.addCircle(hx, hz, 4.6);
+  }
+
+  // Happy Valley Stepped Terraced Tea Plantation rows (dense green bush terraces!)
+  const bushParts = loadedParts['nature/bush_1'];
+  if (bushParts) {
+    const teaTransforms = [];
+    for (let row = 0; row < 16; row += 1) {
+      for (let col = 0; col < 22; col += 1) {
+        const tx = 140 + col * 7.2 + Math.sin(row * 0.5) * 4;
+        const tz = 18 + row * 8.4;
+        if (isNearRoad(tx, tz, 6.8) || Math.hypot(tx - 256, tz - 102) < 18) continue;
+        teaTransforms.push({
+          x: tx,
+          y: getH(tx, tz) - 0.05,
+          z: tz,
+          rotY: rng() * Math.PI * 2,
+          sx: 1.65,
+          sy: 0.95 + rng() * 0.2,
+          sz: 1.25,
+        });
+      }
+    }
+    addInstancedModelGroup(zoneGroup, bushParts, teaTransforms, false);
+  }
+
+  // Dense misty pine/oak forest around Lepchajagat (-360, 120) & Himalayan slopes!
+  const treeSlugs = cfg.models.trees.filter((s) => loadedParts[s]);
+  const perTree = lowQuality ? 55 : 130;
+  for (const slug of treeSlugs) {
+    const transforms = [];
+    for (let i = 0; i < perTree * 5 && transforms.length < perTree; i += 1) {
+      const biasForest = i % 3 === 0;
+      const x = biasForest ? -360 + (rng() - 0.5) * 280 : (rng() - 0.5) * 1020;
+      const z = biasForest ? 120 + (rng() - 0.5) * 280 : (rng() - 0.5) * 1020;
+      // Keep Mall Road plaza & Happy Valley tea plantation open!
+      if (Math.hypot(x, z) < 38 || Math.hypot(x - 220, z - 80) < 95) continue;
+      if (isNearRoad(x, z, 9.2) || !colliderGrid.isClear(x, z, 2.8)) continue;
+      const scale = 0.78 + rng() * 0.65;
+      transforms.push({
+        x,
+        y: getH(x, z) - 0.15,
+        z,
+        rotY: rng() * Math.PI * 2,
+        tiltX: (rng() - 0.5) * 0.08,
+        tiltZ: (rng() - 0.5) * 0.08,
+        scale,
+      });
+      colliderGrid.addCircle(x, z, 0.72 * scale);
+    }
+    addInstancedModelGroup(zoneGroup, loadedParts[slug], transforms, false);
+  }
+
+  // Real street lamps + volumetric warm glow cones along Hill Cart Road!
+  const lampTransforms = [];
+  for (let i = 0; i < 42; i += 1) {
+    const p = djCurves.mainHillCart.getPoint(i / 42);
+    const tan = djCurves.mainHillCart.getTangent(i / 42).normalize();
+    const side = i % 2 === 0 ? 1 : -1;
+    const lx = p.x + -tan.z * 5.0 * side;
+    const lz = p.z + tan.x * 5.0 * side;
+    const ly = getH(lx, lz);
+    lampTransforms.push({ x: lx, y: ly, z: lz, rotY: Math.atan2(tan.x, tan.z), scale: 1 });
+    if (!lowQuality && i % 3 === 0) {
+      const cone = createLampLightCone(0xffdc8a);
+      cone.position.set(lx, ly + 2.6, lz);
+      zoneGroup.add(cone);
+    }
+  }
+  addInstancedModelGroup(zoneGroup, loadedParts[cfg.models.lamp], lampTransforms, false);
+
+  // Scanned boulders, rocks, ferns & grass
+  for (const slug of ['boulder_01', 'rock_07', 'fern_02', 'grass_medium_01']) {
+    const parts = loadedParts[slug];
+    if (!parts) continue;
+    const target = lowQuality ? 25 : 65;
+    const transforms = [];
+    for (let i = 0; i < target * 3 && transforms.length < target; i += 1) {
+      const rp = roadSamples[Math.floor(rng() * roadSamples.length)];
+      const off = 9 + rng() * 38;
+      const a = rng() * Math.PI * 2;
+      const x = rp.x + Math.cos(a) * off;
+      const z = rp.z + Math.sin(a) * off;
+      if (isNearRoad(x, z, 7.5)) continue;
+      const scale = 0.75 + rng() * 0.9;
+      transforms.push({ x, y: getH(x, z) - 0.1, z, rotY: rng() * 6.28, scale });
+      if (slug === 'boulder_01') colliderGrid.addCircle(x, z, 1.4 * scale);
+    }
+    addInstancedModelGroup(zoneGroup, parts, transforms, false);
+  }
+
+  // Drivable vehicles spawned at Ghum Station (personal!), Batasia Loop & Mall Road!
+  const vehicles = [];
+  for (const [type, vx, vz, vyaw, owned] of [
+    ['bike', 6, 354, Math.PI, true],
+    ['suv', -7, 352, Math.PI, true],
+    ['bike', 48, 206, Math.PI * 0.85, false],
+    ['suv', 12, -12, Math.PI, false],
+  ]) {
+    const built = buildDrivableVehicle(type);
+    const vy = getH(vx, vz);
+    built.group.position.set(vx, vy, vz);
+    built.group.rotation.y = vyaw;
+    zoneGroup.add(built.group);
+    vehicles.push({
+      id: `${type}-${vx}-${vz}`,
+      type,
+      mesh: built.group,
+      wheels: built.wheels,
+      spec: built.spec,
+      state: { x: vx, y: vy, z: vz, yaw: vyaw, speed: 0, pitch: 0, owned },
+    });
+  }
+
+  // Restricted Danger Zone rings & signs (Military Reserve, Tea Factory Interior, Rock Garden Cliff!)
+  buildRestrictedZoneVisuals(zoneGroup, getH, DARJEELING_RESTRICTED_ZONES);
+
+  // Also add transition gate to Goa beyond Tiger Hill!
+  placedStations.push({
+    id: 'travel-goa',
+    role: 'travel',
+    targetZoneId: 'goa',
+    label: 'Highway to Goa',
+    actionLabel: 'NEXT → Goa',
+    color: '#0f766e',
+    x: 0,
+    z: -368,
+    radius: 6.5,
+    cost: 0,
+  });
+
+  return {
+    zoneId: 'darjeeling',
+    config: cfg,
+    group: zoneGroup,
+    curves: {
+      loop: djCurves.mainHillCart,
+      connector: djCurves.westForestLoop,
+      teaLoop: djCurves.teaLoop,
+    },
+    loopLength: djCurves.totalLength,
+    colliderGrid,
+    stations: placedStations,
+    stationVisuals,
+    vehicles,
+    restrictedZones: DARJEELING_RESTRICTED_ZONES,
+    spawn: { x: 0, z: 360, yaw: Math.PI },
+    waterfallFx,
+    getHeight: getH,
   };
 }

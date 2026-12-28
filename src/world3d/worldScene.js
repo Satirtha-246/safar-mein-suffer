@@ -9,6 +9,8 @@ import { createThirdPersonCamera } from './cameraRig.js';
 import { createRealisticSkyDome } from './pbrTextures.js';
 import { createPostFxPipeline } from './postFx.js';
 import { createManagedRenderer, disposeSceneResources } from './renderer.js';
+import { checkRestrictedArea, RESTRICTED_COUNTDOWN_SEC } from './restrictedZones.js';
+import { stepVehiclePhysics } from './vehicles.js';
 import { buildOpenWorldZone } from './zones/zoneBuilder.js';
 import { getZoneConfig, OPEN_WORLD_HALF_EXTENT } from './zones/zoneConfig.js';
 
@@ -44,6 +46,8 @@ export function mountWorldScene({
   onProgress,
   onZoneLoaded,
   onStationChange,
+  onVehicleState,
+  onDangerState,
   onTransform,
   onDebugStats,
   onContextLost,
@@ -130,7 +134,14 @@ export function mountWorldScene({
     stamina: 100,
     speed: 0,
     y: 0,
+    vy: 0,
   };
+
+  let activeVehicle = null;
+  let dangerTimer = RESTRICTED_COUNTDOWN_SEC;
+  let eliminated = false;
+  let activeDanger = null;
+  let lastDangerPush = '';
 
   let rawInput = { dx: 0, dz: 0, sprint: false };
   let activeStationId = null;
@@ -268,8 +279,14 @@ export function mountWorldScene({
         scene.add(waterOverlay);
       }
 
-      // Snap player cleanly onto spawn terrain height
+      // Snap player cleanly onto zone spawn (e.g. Ghum Station in Darjeeling!)
+      if (zone.spawn) {
+        player.x = zone.spawn.x;
+        player.z = zone.spawn.z;
+        player.yaw = zone.spawn.yaw ?? Math.PI;
+      }
       player.y = Math.max(activeHeightFn(player.x, player.z), 0);
+      player.vy = 0;
       camRig.update(player, 0.016, true);
 
       onZoneLoaded?.({
@@ -291,46 +308,151 @@ export function mountWorldScene({
     const timeSec = now * 0.001;
     lastTime = now;
 
-    // Camera-relative movement aligned with Free Fire / BGMI 360° yaw
-    const orbit = camRig.getOrbitYaw();
-    const cos = Math.cos(orbit);
-    const sin = Math.sin(orbit);
-    const worldDx = rawInput.dx * cos + rawInput.dz * sin;
-    const worldDz = -rawInput.dx * sin + rawInput.dz * cos;
+    if (!eliminated) {
+      if (activeVehicle && zone?.colliderGrid) {
+        // DRIVING MODE: steering, accel, brake, hill-climb torque, wheel spin & slope pitch!
+        const throttle = -rawInput.dz;
+        const steer = -rawInput.dx;
+        const nextV = stepVehiclePhysics(
+          activeVehicle.state,
+          { throttle, steer, brake: rawInput.sprint && Math.abs(throttle) < 0.05 },
+          activeVehicle.spec,
+          dt,
+          activeHeightFn,
+          (vx, vz, r) => zone.colliderGrid.resolve(vx, vz, r)
+        );
+        activeVehicle.state = nextV;
+        activeVehicle.mesh.position.set(nextV.x, nextV.y, nextV.z);
+        activeVehicle.mesh.rotation.order = 'YXZ';
+        activeVehicle.mesh.rotation.y = nextV.yaw;
+        activeVehicle.mesh.rotation.x = -nextV.pitch * 0.65;
+        for (const w of activeVehicle.wheels) {
+          w.rotation.x += nextV.speed * dt * 2.1;
+        }
+        player = {
+          ...player,
+          x: nextV.x,
+          y: nextV.y,
+          z: nextV.z,
+          yaw: nextV.yaw,
+          speed: Math.abs(nextV.speed),
+        };
+      } else {
+        // ON-FOOT MODE: camera-relative movement + slope-angle limit + gravity + O(1) collision!
+        const orbit = camRig.getOrbitYaw();
+        const cos = Math.cos(orbit);
+        const sin = Math.sin(orbit);
+        const worldDx = rawInput.dx * cos + rawInput.dz * sin;
+        const worldDz = -rawInput.dx * sin + rawInput.dz * cos;
 
-    const nextMove = stepPlayerMovement(
-      player,
-      { dx: worldDx, dz: worldDz, sprint: rawInput.sprint },
-      dt,
-      { halfExtent: OPEN_WORLD_HALF_EXTENT, obstacles: [] }
-    );
+        const nextMove = stepPlayerMovement(
+          player,
+          { dx: worldDx, dz: worldDz, sprint: rawInput.sprint },
+          dt,
+          { halfExtent: OPEN_WORLD_HALF_EXTENT, obstacles: [] }
+        );
 
-    // O(1) spatial-hash collision resolution against buildings, boulders, vehicles & trees!
-    let rx = nextMove.x;
-    let rz = nextMove.z;
-    if (zone?.colliderGrid) {
-      const resolved = zone.colliderGrid.resolve(rx, rz, MOVEMENT_CONFIG.playerRadius);
-      rx = resolved.x;
-      rz = resolved.z;
+        let rx = nextMove.x;
+        let rz = nextMove.z;
+        if (zone?.colliderGrid) {
+          const resolved = zone.colliderGrid.resolve(rx, rz, MOVEMENT_CONFIG.playerRadius);
+          rx = resolved.x;
+          rz = resolved.z;
+        }
+
+        // Slope-angle climb limiter: prevent walking straight up vertical cliffs (> ~38 deg)!
+        const curH = activeHeightFn(player.x, player.z);
+        const nxtH = activeHeightFn(rx, rz);
+        const horizDist = Math.hypot(rx - player.x, rz - player.z);
+        if (horizDist > 0.001 && (nxtH - curH) / horizDist > 0.78) {
+          rx = player.x;
+          rz = player.z;
+        }
+
+        const groundY = activeHeightFn(rx, rz);
+        const minGround = cfg.water ? cfg.water.y + 0.15 : -50;
+        if (groundY < minGround) {
+          rx = player.x;
+          rz = player.z;
+        }
+
+        // True gravity grounding so stepping downhill glides smoothly without floating
+        const targetY = Math.max(activeHeightFn(rx, rz), minGround);
+        let ny = player.y ?? targetY;
+        let nvy = player.vy ?? 0;
+        if (ny > targetY + 0.08) {
+          nvy -= 24 * dt;
+          ny += nvy * dt;
+          if (ny <= targetY) {
+            ny = targetY;
+            nvy = 0;
+          }
+        } else {
+          ny = targetY;
+          nvy = 0;
+        }
+
+        player = {
+          ...nextMove,
+          x: rx,
+          z: rz,
+          y: ny,
+          vy: nvy,
+        };
+      }
+
+      // Restricted & Unwanted Area Elimination check!
+      if (zone?.restrictedZones) {
+        const hit = checkRestrictedArea(player, zone.restrictedZones);
+        if (hit) {
+          activeDanger = hit;
+          dangerTimer = Math.max(0, dangerTimer - dt);
+          if (dangerTimer <= 0 || hit.id === 'deep-cliff') {
+            eliminated = true;
+          }
+        } else {
+          activeDanger = null;
+          dangerTimer = RESTRICTED_COUNTDOWN_SEC;
+        }
+        const pushKey = `${Boolean(activeDanger)}:${Math.ceil(dangerTimer)}:${eliminated}:${activeDanger?.id ?? ''}`;
+        if (pushKey !== lastDangerPush) {
+          lastDangerPush = pushKey;
+          onDangerState?.({
+            active: Boolean(activeDanger),
+            label: activeDanger?.label ?? '',
+            reason: activeDanger?.reason ?? '',
+            secondsLeft: Math.ceil(dangerTimer),
+            eliminated,
+          });
+        }
+      }
     }
 
-    const py = activeHeightFn(rx, rz);
-    // Prevent walking deep underwater in coastal/lake zones
-    const minGround = cfg.water ? cfg.water.y + 0.15 : -50;
-    if (py < minGround) {
-      rx = player.x;
-      rz = player.z;
+    // Update nearby / active vehicle prompt state
+    if (zone?.vehicles && onVehicleState) {
+      let nearestVeh = null;
+      let bestDist = 5.0;
+      for (const v of zone.vehicles) {
+        const d = Math.hypot(player.x - v.state.x, player.z - v.state.z);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestVeh = v;
+        }
+      }
+      onVehicleState({
+        driving: Boolean(activeVehicle),
+        vehicleName: activeVehicle?.spec.name ?? nearestVeh?.spec.name ?? null,
+        speedKmh: activeVehicle ? Math.round(Math.abs(activeVehicle.state.speed) * 3.6) : 0,
+        canEnter: Boolean(!activeVehicle && nearestVeh),
+        needsRent: Boolean(!activeVehicle && nearestVeh && !nearestVeh.state.owned),
+        rentCost: nearestVeh?.spec.rentalCost ?? 0,
+      });
     }
 
-    player = {
-      ...nextMove,
-      x: rx,
-      z: rz,
-      y: Math.max(activeHeightFn(rx, rz), minGround),
-    };
-
+    avatar.setVisible(!activeVehicle);
     avatar.update(player, dt, reducedMotion);
     camRig.update(player, dt, false);
+    zone?.waterfallFx?.update?.(dt, timeSec);
 
     // Keep player-following crisp shadow frustum centered around player across 1.2 km world
     if (!lowQuality) {
@@ -484,6 +606,65 @@ export function mountWorldScene({
         ...player,
         stamina: Math.min(100, Math.max(0, (player.stamina ?? 100) + amount)),
       };
+    },
+    toggleVehicle(payRentFn) {
+      if (activeVehicle) {
+        // Exit smoothly right beside the door
+        const ex = activeVehicle.state.x + Math.cos(activeVehicle.state.yaw) * 2.8;
+        const ez = activeVehicle.state.z - Math.sin(activeVehicle.state.yaw) * 2.8;
+        activeVehicle.state.speed = 0;
+        activeVehicle = null;
+        player = { ...player, x: ex, z: ez, y: activeHeightFn(ex, ez), vy: 0, speed: 0 };
+        avatar.setVisible(true);
+        return { entered: false };
+      }
+      if (!zone?.vehicles) return { entered: false };
+      let best = null;
+      let bestDist = 5.5;
+      for (const v of zone.vehicles) {
+        const d = Math.hypot(player.x - v.state.x, player.z - v.state.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = v;
+        }
+      }
+      if (!best) return { entered: false };
+      if (!best.state.owned) {
+        if (!payRentFn || !payRentFn(best.spec.rentalCost, best.spec.name)) {
+          return { entered: false, denied: true, cost: best.spec.rentalCost, name: best.spec.name };
+        }
+        best.state.owned = true;
+      }
+      activeVehicle = best;
+      avatar.setVisible(false);
+      return { entered: true, name: best.spec.name };
+    },
+    respawn() {
+      eliminated = false;
+      activeDanger = null;
+      dangerTimer = RESTRICTED_COUNTDOWN_SEC;
+      lastDangerPush = '';
+      activeVehicle = null;
+      avatar.setVisible(true);
+      const sx = zone?.spawn?.x ?? 0;
+      const sz = zone?.spawn?.z ?? 20;
+      player = {
+        ...player,
+        x: sx,
+        z: sz,
+        y: activeHeightFn(sx, sz),
+        vy: 0,
+        yaw: zone?.spawn?.yaw ?? Math.PI,
+        speed: 0,
+        stamina: 100,
+      };
+      onDangerState?.({
+        active: false,
+        label: '',
+        reason: '',
+        secondsLeft: RESTRICTED_COUNTDOWN_SEC,
+        eliminated: false,
+      });
     },
     dispose() {
       disposed = true;

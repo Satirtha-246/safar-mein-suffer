@@ -70,6 +70,17 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let modeBtn = null;
   let debugEl = null;
   let sprintBtn = null;
+  let driveBtn = null;
+  let dangerBanner = null;
+  let elimOverlay = null;
+  let vehicleState = {
+    driving: false,
+    canEnter: false,
+    speedKmh: 0,
+    vehicleName: null,
+    needsRent: false,
+    rentCost: 0,
+  };
   let staminaPoll = null;
   let activeModal = null;
   let haggleRaf = 0;
@@ -109,11 +120,28 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     if (staminaPill && rendererHandle) {
       const player = rendererHandle.getPlayer();
       const stamina = Math.round(player.stamina ?? 100);
-      const guide = rendererHandle.getGuidance?.();
-      staminaPill.textContent = guide
-        ? `Stamina ${stamina}% · ${guide.label} ${guide.dist} m`
-        : `Stamina ${stamina}%${zoneLoopLabel}`;
+      if (vehicleState.driving) {
+        staminaPill.textContent = `${vehicleState.vehicleName} · ${vehicleState.speedKmh} km/h`;
+      } else {
+        const guide = rendererHandle.getGuidance?.();
+        staminaPill.textContent = guide
+          ? `Stamina ${stamina}% · ${guide.label} ${guide.dist} m`
+          : `Stamina ${stamina}%${zoneLoopLabel}`;
+      }
       minimap?.update(player);
+    }
+    if (driveBtn) {
+      if (vehicleState.driving) {
+        driveBtn.hidden = false;
+        driveBtn.textContent = 'Exit';
+      } else if (vehicleState.canEnter) {
+        driveBtn.hidden = false;
+        driveBtn.textContent = vehicleState.needsRent
+          ? `Rent ${vehicleState.vehicleName} (₹${vehicleState.rentCost})`
+          : `Drive ${vehicleState.vehicleName}`;
+      } else {
+        driveBtn.hidden = true;
+      }
     }
     if (actionBtn) {
       if (activeStation) {
@@ -398,11 +426,79 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     refreshHud();
   }
 
+  function tryToggleVehicle() {
+    if (!rendererHandle?.toggleVehicle) return;
+    const res = rendererHandle.toggleVehicle((cost, name) => {
+      if (money < cost) {
+        playSfx('warn');
+        showToast(`Need ₹${cost} to rent ${name}!`);
+        return false;
+      }
+      money -= cost;
+      playSfx('success');
+      showToast(`Rented ${name}! (-₹${cost}) · Use WASD / stick to drive!`);
+      return true;
+    });
+    if (res?.entered) {
+      playSfx('pin');
+      showToast(`Driving ${res.name}! Press E / Exit to park & walk.`);
+    }
+    refreshHud();
+  }
+
+  function showElimination(reason) {
+    if (elimOverlay) return;
+    playSfx('warn');
+    const ov = document.createElement('div');
+    ov.className = 'world-elim-overlay';
+    const card = document.createElement('div');
+    card.className = 'card world-elim-card anim-pop-in';
+    const h = document.createElement('h2');
+    h.textContent = 'ELIMINATED!';
+    const p = document.createElement('p');
+    p.textContent = reason || 'Failed to return to the safe Darjeeling route.';
+    const row = document.createElement('div');
+    row.className = 'world-modal-actions';
+    const respawnBtn = document.createElement('button');
+    respawnBtn.type = 'button';
+    respawnBtn.className = 'btn btn-primary';
+    respawnBtn.textContent = 'Respawn at Ghum';
+    respawnBtn.addEventListener('click', () => {
+      ov.remove();
+      elimOverlay = null;
+      rendererHandle?.respawn?.();
+      refreshHud();
+    });
+    const exitBtn = document.createElement('button');
+    exitBtn.type = 'button';
+    exitBtn.className = 'btn btn-secondary';
+    exitBtn.textContent = 'Exit to Home';
+    exitBtn.addEventListener('click', () => {
+      ov.remove();
+      elimOverlay = null;
+      stop();
+      onExit();
+    });
+    row.append(respawnBtn, exitBtn);
+    card.append(h, p, row);
+    ov.append(card);
+    worldHudRoot?.append(ov);
+    elimOverlay = ov;
+  }
+
   function onKeyDown(event) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) {
       event.preventDefault();
     }
-    if (event.code === 'KeyE' || event.code === 'Space') {
+    if (event.code === 'KeyE') {
+      if (vehicleState.driving || vehicleState.canEnter) {
+        tryToggleVehicle();
+        return;
+      }
+      handleAction();
+      return;
+    }
+    if (event.code === 'Space') {
       handleAction();
       return;
     }
@@ -482,6 +578,22 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
           activeStation = st;
           if (!st) closeModal();
           refreshHud();
+        },
+        onVehicleState: (vs) => {
+          vehicleState = vs;
+        },
+        onDangerState: (ds) => {
+          if (dangerBanner) {
+            if (ds.active && !ds.eliminated) {
+              dangerBanner.hidden = false;
+              dangerBanner.textContent = `⚠ WARNING: ${ds.label}! Return to route in ${ds.secondsLeft}s!`;
+            } else {
+              dangerBanner.hidden = true;
+            }
+          }
+          if (ds.eliminated) {
+            showElimination(ds.reason);
+          }
         },
         onDebugStats: wantsDebug
           ? (stats) => {
@@ -592,6 +704,10 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     toastEl.className = 'world-toast';
     toastEl.textContent = toastText;
 
+    dangerBanner = document.createElement('div');
+    dangerBanner.className = 'world-danger-banner';
+    dangerBanner.hidden = true;
+
     debugEl = document.createElement('div');
     debugEl.className = 'world-debug';
 
@@ -627,12 +743,28 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
       syncInput();
     });
 
+    driveBtn = document.createElement('button');
+    driveBtn.type = 'button';
+    driveBtn.className = 'btn btn-secondary world-drive-btn';
+    driveBtn.hidden = true;
+    driveBtn.addEventListener('click', tryToggleVehicle);
+
     const rightBtns = document.createElement('div');
     rightBtns.className = 'world-right-btns';
-    rightBtns.append(sprintBtn, actionBtn);
+    rightBtns.append(driveBtn, sprintBtn, actionBtn);
 
     controlsRow.append(joystick, rightBtns);
-    wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, reticle, minimap.el, controlsRow);
+    wrap.append(
+      topRow,
+      roleRow,
+      emoteRow,
+      dangerBanner,
+      toastEl,
+      debugEl,
+      reticle,
+      minimap.el,
+      controlsRow
+    );
     return wrap;
   }
 

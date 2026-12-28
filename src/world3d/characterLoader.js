@@ -50,11 +50,42 @@ const gltfCache = new Map();
  * @param {string} charId
  */
 async function loadCharacterGltf(charId) {
-  if (gltfCache.has(charId)) return gltfCache.get(charId);
   const entry = CHARACTER_ROSTER.find((c) => c.id === charId) ?? CHARACTER_ROSTER[0];
+  if (gltfCache.has(entry.id)) return gltfCache.get(entry.id);
   const gltf = await loader.loadAsync(entry.file);
   gltfCache.set(entry.id, gltf);
   return gltf;
+}
+
+/**
+ * Compute accurate world-space bounding box of a SkinnedMesh hierarchy even when
+ * armature nodes carry large scale factors (e.g. Quaternius scale=100, Z-up rotations!).
+ * @param {THREE.Object3D} root
+ * @returns {THREE.Box3}
+ */
+function computeAccurateSkinnedBounds(root) {
+  root.updateMatrixWorld(true);
+  const totalBox = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  const tmpVec = new THREE.Vector3();
+
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+    obj.geometry.computeBoundingBox();
+    const pos = obj.geometry.attributes.position;
+    meshBox.makeEmpty();
+    // Sample every vertex (meshes are tiny ~2k-5k verts) transformed by matrixWorld
+    for (let i = 0; i < pos.count; i += 1) {
+      tmpVec.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+      meshBox.expandByPoint(tmpVec);
+    }
+    totalBox.union(meshBox);
+  });
+
+  if (totalBox.isEmpty()) {
+    totalBox.setFromObject(root);
+  }
+  return totalBox;
 }
 
 /**
@@ -71,8 +102,8 @@ function findClip(clips, patterns) {
 }
 
 /**
- * Build a bone lookup map + rest local quaternions + inverse world-rest quaternions
- * so animations always swing cleanly in character-forward space (regardless of Blender bone roll!).
+ * Build bone lookup + rest quaternions + inverse parent world quaternions
+ * so animations swing cleanly in character-forward space (regardless of Blender bone roll!).
  * @param {THREE.Object3D} root
  */
 function buildBoneRig(root) {
@@ -109,10 +140,6 @@ const tmpWorldDelta = new THREE.Quaternion();
 const tmpTargetLocal = new THREE.Quaternion();
 const tmpParentWorld = new THREE.Quaternion();
 
-/**
- * Rotate a humanoid bone cleanly in character-space axes (X = pitch forward/back,
- * Y = yaw twist, Z = side roll) so stride/knee/arm swings never twist sideways!
- */
 function applyBoneWorldOffset(rig, name, rx = 0, ry = 0, rz = 0, blend = 1) {
   const bone = rig.byName[name];
   const rest = rig.restQuat[name];
@@ -120,17 +147,19 @@ function applyBoneWorldOffset(rig, name, rx = 0, ry = 0, rz = 0, blend = 1) {
   if (!bone || !rest || !invParent) return;
   tmpEuler.set(rx, ry, rz);
   tmpWorldDelta.setFromEuler(tmpEuler);
-  // Compute target local quaternion: inv(parentRest) * worldDelta * parentRest * restLocal
   tmpParentWorld.copy(invParent).invert();
   tmpTargetLocal.copy(invParent).multiply(tmpWorldDelta).multiply(tmpParentWorld).multiply(rest);
   bone.quaternion.slerp(tmpTargetLocal, Math.min(1, blend));
 }
 
 /**
- * Create a realistic, rigged, skeletal-animated 3D character rig backed 100% by
- * GLB models in public/assets/characters/ (zero capsule/box/sphere body geometry!).
- * - Supports embedded Idle / Walk / Run clips via THREE.AnimationMixer.
- * - Also drives real humanoid skeleton bones smoothly when clips aren't baked in!
+ * Create a GUARANTEED-VISIBLE, rigged, textured, animated 3D humanoid character rig
+ * backed 100% by real GLB models in public/assets/characters/ (boy_1..3, girl_1..3).
+ * Fixes the invisible SkinnedMesh bug by:
+ * - Computing accurate world-space vertex bounds AFTER updateMatrixWorld(true)
+ * - Scaling strictly to 1.80 m tall with feet locked precisely at y = 0
+ * - Forcing frustumCulled = false on every SkinnedMesh / Mesh
+ * - Logging exact errors and falling back to boy_1.glb if another ID fails to fetch
  * @param {string} [initialRole='leader']
  * @param {string} [label='']
  * @param {string} [initialCharId='']
@@ -140,7 +169,6 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
   const modelHolder = new THREE.Group();
   group.add(modelHolder);
 
-  // Crisp role ground ring + soft radial contact AO shadow disc
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.58, 0.78, 32),
     new THREE.MeshBasicMaterial({
@@ -161,7 +189,7 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
 
   if (label) {
     const nameplate = createTextSprite(label, 'rgba(18,28,38,0.85)', '#ffffff');
-    nameplate.position.set(0, 2.35, 0);
+    nameplate.position.set(0, 2.38, 0);
     nameplate.scale.set(2.4, 0.6, 1);
     group.add(nameplate);
   }
@@ -194,6 +222,68 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
     }
   }
 
+  function attachGltf(gltf) {
+    clearCurrentModel();
+    const cloned = cloneSkinned(gltf.scene);
+
+    // Crucial: normalize world-space bounding box AFTER full matrixWorld update!
+    const box = computeAccurateSkinnedBounds(cloned);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const targetHeight = 1.8;
+    const rawHeight = size.y > 0.001 ? size.y : 1.0;
+    const scale = targetHeight / rawHeight;
+
+    cloned.scale.setScalar(scale);
+    cloned.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    cloned.updateMatrixWorld(true);
+
+    // Guarantee visibility: disable frustum culling on all skinned meshes & refresh materials!
+    cloned.traverse((obj) => {
+      if (obj.isMesh || obj.isSkinnedMesh) {
+        obj.frustumCulled = false;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if (obj.isSkinnedMesh && obj.skeleton) {
+          obj.skeleton.update();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (mat?.isMeshStandardMaterial) {
+            mat.envMapIntensity = 0.88;
+            mat.transparent = false;
+            mat.opacity = 1;
+            mat.depthWrite = true;
+            mat.needsUpdate = true;
+          }
+        }
+      }
+    });
+
+    modelHolder.add(cloned);
+    currentModel = cloned;
+
+    if (gltf.animations && gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(cloned);
+      const idleClip = findClip(gltf.animations, ['idle', 'stand', 'breath']);
+      const walkClip = findClip(gltf.animations, ['walk']);
+      const runClip = findClip(gltf.animations, ['run', 'sprint', 'jog']);
+      actions = {
+        idle: idleClip ? mixer.clipAction(idleClip) : null,
+        walk: walkClip ? mixer.clipAction(walkClip) : null,
+        run: runClip ? mixer.clipAction(runClip) : null,
+      };
+      const first = actions.idle ?? actions.walk ?? mixer.clipAction(gltf.animations[0]);
+      first.play();
+      activeActionKey = 'idle';
+    } else {
+      boneRig = buildBoneRig(cloned);
+    }
+  }
+
   async function setCharacter(charId) {
     const targetId =
       CHARACTER_ROSTER.find((c) => c.id === charId)?.id ??
@@ -206,60 +296,29 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
     try {
       const gltf = await loadCharacterGltf(targetId);
       if (token !== loadToken) return;
-
-      clearCurrentModel();
-      const cloned = cloneSkinned(gltf.scene);
-
-      // Normalize height to 1.78 m & ground feet accurately at y = 0
-      const box = new THREE.Box3().setFromObject(cloned);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const scale = size.y > 0.05 ? 1.78 / size.y : 1;
-      cloned.scale.setScalar(scale);
-      cloned.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-
-      cloned.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const mat of mats) {
-            if (mat?.isMeshStandardMaterial) {
-              mat.envMapIntensity = 0.85;
-            }
-          }
+      attachGltf(gltf);
+    } catch (err) {
+      console.error(`[CharacterLoader] Failed to load "${targetId}":`, err);
+      if (targetId !== 'boy_1') {
+        try {
+          const fallbackGltf = await loadCharacterGltf('boy_1');
+          if (token !== loadToken) return;
+          activeCharId = 'boy_1';
+          attachGltf(fallbackGltf);
+        } catch (fallbackErr) {
+          console.error('[CharacterLoader] Fallback boy_1.glb also failed:', fallbackErr);
         }
-      });
-
-      modelHolder.add(cloned);
-      currentModel = cloned;
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        mixer = new THREE.AnimationMixer(cloned);
-        const idleClip = findClip(gltf.animations, ['idle', 'stand', 'breath']);
-        const walkClip = findClip(gltf.animations, ['walk']);
-        const runClip = findClip(gltf.animations, ['run', 'sprint', 'jog']);
-        actions = {
-          idle: idleClip ? mixer.clipAction(idleClip) : null,
-          walk: walkClip ? mixer.clipAction(walkClip) : null,
-          run: runClip ? mixer.clipAction(runClip) : null,
-        };
-        const first = actions.idle ?? actions.walk ?? mixer.clipAction(gltf.animations[0]);
-        first.play();
-        activeActionKey = 'idle';
-      } else {
-        boneRig = buildBoneRig(cloned);
       }
-    } catch {
-      // If GLB fails to load in offline/test env, keep holder empty cleanly
     }
   }
 
   function setRole(roleId) {
     currentRole = roleId;
     ring.material.color.setHex(ROLE_RING_COLORS[roleId] ?? 0xeab308);
+  }
+
+  function setVisible(isVisible) {
+    group.visible = Boolean(isVisible);
   }
 
   function showEmote(text) {
@@ -269,7 +328,7 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
       emoteSprite.material.dispose();
     }
     emoteSprite = createTextSprite(text, '#ffffff', '#18232d');
-    emoteSprite.position.set(0, 2.95, 0);
+    emoteSprite.position.set(0, 2.98, 0);
     emoteSprite.scale.set(2.5, 0.62, 1);
     group.add(emoteSprite);
     emoteUntil = performance.now() + 3000;
@@ -311,44 +370,40 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
       const freq = 1 + blendWalk * 6.4 + blendRun * 10.6;
       if (!reducedMotion) animPhase += dt * freq;
 
-      const breath = Math.sin(animPhase * 0.85) * 0.03 * (1 - moveBlend);
-      const stride = Math.sin(animPhase) * (0.58 * blendWalk + 0.92 * blendRun);
+      const breath = Math.sin(animPhase * 0.85) * 0.025 * (1 - moveBlend);
+      const stride = Math.sin(animPhase) * (0.58 * blendWalk + 0.9 * blendRun);
       const opp = -stride;
       const kneeL = Math.max(0, -Math.sin(animPhase + 0.55)) * (0.62 * blendWalk + 1.05 * blendRun);
       const kneeR = Math.max(0, Math.sin(animPhase + 0.55)) * (0.62 * blendWalk + 1.05 * blendRun);
-      const elbowL = 0.18 + Math.max(0, Math.sin(animPhase)) * (0.38 * blendWalk + 0.85 * blendRun);
+      const elbowL = 0.15 + Math.max(0, Math.sin(animPhase)) * (0.35 * blendWalk + 0.78 * blendRun);
       const elbowR =
-        0.18 + Math.max(0, -Math.sin(animPhase)) * (0.38 * blendWalk + 0.85 * blendRun);
+        0.15 + Math.max(0, -Math.sin(animPhase)) * (0.35 * blendWalk + 0.78 * blendRun);
 
-      // Relax shoulders gently down from A-pose & animate full humanoid body in character space!
       const alpha = Math.min(1, dt * 14);
-      applyBoneWorldOffset(boneRig, 'UpperArm.L', -stride * 0.62, 0, -0.32, alpha);
-      applyBoneWorldOffset(boneRig, 'UpperArm.R', -opp * 0.62, 0, 0.32, alpha);
+      applyBoneWorldOffset(boneRig, 'UpperArm.L', -stride * 0.58, 0, -0.25, alpha);
+      applyBoneWorldOffset(boneRig, 'UpperArm.R', -opp * 0.58, 0, 0.25, alpha);
       applyBoneWorldOffset(boneRig, 'LowerArm.L', -elbowL, 0, 0, alpha);
       applyBoneWorldOffset(boneRig, 'LowerArm.R', -elbowR, 0, 0, alpha);
 
-      applyBoneWorldOffset(boneRig, 'UpperLeg.L', -stride * 0.85, 0, 0, alpha);
-      applyBoneWorldOffset(boneRig, 'UpperLeg.R', -opp * 0.85, 0, 0, alpha);
-      applyBoneWorldOffset(boneRig, 'LowerLeg.L', kneeL * 0.9, 0, 0, alpha);
-      applyBoneWorldOffset(boneRig, 'LowerLeg.R', kneeR * 0.9, 0, 0, alpha);
+      applyBoneWorldOffset(boneRig, 'UpperLeg.L', -stride * 0.82, 0, 0, alpha);
+      applyBoneWorldOffset(boneRig, 'UpperLeg.R', -opp * 0.82, 0, 0, alpha);
+      applyBoneWorldOffset(boneRig, 'LowerLeg.L', kneeL * 0.85, 0, 0, alpha);
+      applyBoneWorldOffset(boneRig, 'LowerLeg.R', kneeR * 0.85, 0, 0, alpha);
 
-      // Torso forward lean when running + breathing idle
-      const lean = 0.05 * blendWalk + 0.17 * blendRun;
+      const lean = 0.05 * blendWalk + 0.16 * blendRun;
       applyBoneWorldOffset(
         boneRig,
         'Torso',
         lean + breath,
-        Math.sin(animPhase) * 0.06 * moveBlend,
+        Math.sin(animPhase) * 0.05 * moveBlend,
         0,
         alpha
       );
       applyBoneWorldOffset(boneRig, 'Head', -lean * 0.45 - breath * 0.5, 0, 0, alpha);
 
-      // Vertical hip bounce on steps
-      const bounce = reducedMotion
+      modelHolder.position.y = reducedMotion
         ? 0
-        : Math.abs(Math.sin(animPhase)) * (0.045 * blendWalk + 0.095 * blendRun);
-      modelHolder.position.y = bounce;
+        : Math.abs(Math.sin(animPhase)) * (0.04 * blendWalk + 0.09 * blendRun);
     }
 
     if (emoteSprite && performance.now() > emoteUntil) {
@@ -368,5 +423,5 @@ export function createGlbCharacterRig(initialRole = 'leader', label = '', initia
   }
 
   setCharacter(initialCharId || ROLE_DEFAULT_CHARACTER[initialRole] || 'boy_1');
-  return { group, setRole, setCharacter, getCharacterId, showEmote, update, dispose };
+  return { group, setRole, setCharacter, getCharacterId, setVisible, showEmote, update, dispose };
 }
