@@ -27,6 +27,7 @@ function walk(dir) {
       const isStreamed =
         rel.startsWith(`assets${path.sep}models${path.sep}`) ||
         rel.startsWith(`assets${path.sep}characters${path.sep}`) ||
+        rel.startsWith(`assets${path.sep}animations${path.sep}`) ||
         rel.startsWith(`assets${path.sep}textures${path.sep}`) ||
         rel.startsWith(`assets${path.sep}hdri${path.sep}`) ||
         rel.startsWith(`assets${path.sep}draco${path.sep}`) ||

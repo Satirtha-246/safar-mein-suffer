@@ -759,8 +759,9 @@ export function mountWorldScene({
       if (best.spec.hideDriver) {
         avatar.setVisible(false);
       } else {
-        // Seat player directly onto the motorcycle saddle in Sit / Drive pose!
-        best.mesh.add(avatar.group);
+        // Mount rider directly onto leaning bike bodyPivot saddle — butt flush on seat, hands on bars!
+        const mount = best.controller?.seatMount ?? best.mesh;
+        mount.add(avatar.group);
         avatar.group.position.copy(best.spec.seatOffset);
         avatar.group.rotation.set(0, 0, 0);
         avatar.setSeatedMode(true);

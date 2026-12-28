@@ -8,7 +8,7 @@ export const VEHICLE_SPECS = {
     id: 'bike',
     name: 'Himalayan Bike',
     modelUrl: '/assets/models/vehicles/bike.glb',
-    targetLength: 2.35,
+    targetLength: 2.85,
     rentalCost: 500,
     maxSpeed: 24,
     reverseSpeed: -5,
@@ -17,7 +17,8 @@ export const VEHICLE_SPECS = {
     turnRate: 2.45,
     radius: 1.15,
     hillTorque: 0.78,
-    seatOffset: new THREE.Vector3(0, 0.72, -0.18),
+    // Exact measured saddle offset: rider butt (Hips ~0.89 m) sits flush on bike seat (~0.82 m, z=-0.38)!
+    seatOffset: new THREE.Vector3(0, -0.07, -0.38),
     hideDriver: false,
   },
   suv: {
@@ -180,7 +181,7 @@ export function buildDrivableVehicle(type = 'suv') {
     }
   }
 
-  return { group, spec, setHeadlights, toggleHeadlights, updateVisuals };
+  return { group, seatMount: bodyPivot, spec, setHeadlights, toggleHeadlights, updateVisuals };
 }
 
 /**

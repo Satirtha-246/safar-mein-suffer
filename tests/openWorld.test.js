@@ -46,12 +46,15 @@ describe('6-place 10-minute open-world configuration', () => {
     }
   });
 
-  it('ships all 6 distinct rigged boy/girl character GLBs and real vehicle GLBs on disk', () => {
+  it('ships all 6 distinct rigged boy/girl character GLBs, vehicle GLBs, and mocap animations on disk', () => {
     for (const id of ['boy_1', 'boy_2', 'boy_3', 'girl_1', 'girl_2', 'girl_3']) {
       expect(fs.existsSync(path.resolve('public/assets/characters', `${id}.glb`))).toBe(true);
     }
     for (const v of ['bike.glb', 'suv_yellow.glb', 'suv_green.glb']) {
       expect(fs.existsSync(path.resolve('public/assets/models/vehicles', v))).toBe(true);
+    }
+    for (const a of ['general.glb', 'movement.glb']) {
+      expect(fs.existsSync(path.resolve('public/assets/animations', a))).toBe(true);
     }
   });
 
