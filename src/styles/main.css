@@ -1123,3 +1123,170 @@ button {
   position: relative;
   z-index: 1;
 }
+
+/* v2 Phase 2: 3D Darjeeling Vertical Slice, Virtual Joystick & 2D Fallback */
+.btn-accent-3d {
+  background: linear-gradient(135deg, #0f6f86 0%, #2f6f4e 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 111, 134, 0.25);
+}
+
+.scene-layer-active {
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.world-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.world-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  padding: max(0.65rem, env(safe-area-inset-top)) max(0.65rem, env(safe-area-inset-right))
+    max(0.85rem, env(safe-area-inset-bottom)) max(0.65rem, env(safe-area-inset-left));
+}
+
+.world-hud button,
+.world-hud .joystick-base,
+.world-hud .world-modal {
+  pointer-events: auto;
+}
+
+.world-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.world-pill,
+.world-stamina-pill {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.world-role-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.world-role-btn {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.88);
+  color: var(--color-text);
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.world-role-active {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent-dark);
+  color: #ffffff;
+}
+
+.world-toast {
+  align-self: center;
+  max-width: 24rem;
+  text-align: center;
+  background-color: rgba(24, 35, 45, 0.86);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.world-debug {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-family: ui-monospace, monospace;
+  color: #18232d;
+  background-color: rgba(255, 255, 255, 0.78);
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.35rem;
+}
+
+.world-debug:empty {
+  display: none;
+}
+
+.world-modal {
+  align-self: center;
+  max-width: 22rem;
+  margin-top: 0.4rem;
+  padding: 0.9rem;
+}
+
+.world-modal-title {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.world-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.world-controls-row {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.joystick-base {
+  position: relative;
+  width: 6.25rem;
+  height: 6.25rem;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.52);
+  border: 2px solid rgba(15, 111, 134, 0.6);
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -1.375rem;
+  margin-top: -1.375rem;
+  border-radius: 50%;
+  background-color: rgba(15, 111, 134, 0.9);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.world-action-btn {
+  width: auto;
+  max-width: 13.5rem;
+  min-height: 3.4rem;
+  padding: 0.65rem 1rem;
+  font-size: 0.9rem;
+  border-radius: 1rem;
+  box-shadow: 0 6px 18px rgba(15, 111, 134, 0.3);
+}

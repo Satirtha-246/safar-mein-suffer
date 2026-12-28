@@ -3,15 +3,16 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const DIST_DIR = path.resolve('dist');
-const MAX_TOTAL_GZIP_KB = 150;
+const MAX_SHELL_GZIP_KB = 150;
+const MAX_LAZY_3D_GZIP_KB = 280;
 
 if (!fs.existsSync(DIST_DIR)) {
   console.error('dist/ not found. Run "npm run build" first.');
   process.exit(1);
 }
 
-let totalRaw = 0;
-let totalGzip = 0;
+let shellGzip = 0;
+let lazy3dGzip = 0;
 
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -21,25 +22,38 @@ function walk(dir) {
     } else {
       const buf = fs.readFileSync(fullPath);
       const gz = zlib.gzipSync(buf);
-      totalRaw += buf.length;
-      totalGzip += gz.length;
       const rel = path.relative(DIST_DIR, fullPath);
+      const isLazy3D = rel.includes('darjeelingScene') || rel.includes('three');
+      if (isLazy3D) {
+        lazy3dGzip += gz.length;
+      } else {
+        shellGzip += gz.length;
+      }
+      const tag = isLazy3D ? '[lazy-3d]' : '[shell]  ';
       console.log(
-        `  ${rel}: ${(buf.length / 1024).toFixed(2)} KB raw (${(gz.length / 1024).toFixed(2)} KB gz)`
+        `  ${tag} ${rel}: ${(buf.length / 1024).toFixed(2)} KB raw (${(gz.length / 1024).toFixed(2)} KB gz)`
       );
     }
   }
 }
 
 walk(DIST_DIR);
-const totalGzipKb = totalGzip / 1024;
-console.log(`Total dist: ${(totalRaw / 1024).toFixed(2)} KB raw (${totalGzipKb.toFixed(2)} KB gz)`);
+const shellKb = shellGzip / 1024;
+const lazyKb = lazy3dGzip / 1024;
+console.log(`Initial shell: ${shellKb.toFixed(2)} KB gz (budget ${MAX_SHELL_GZIP_KB} KB gz)`);
+if (lazyKb > 0) {
+  console.log(`Lazy 3D chunk: ${lazyKb.toFixed(2)} KB gz (budget ${MAX_LAZY_3D_GZIP_KB} KB gz)`);
+}
 
-if (totalGzipKb > MAX_TOTAL_GZIP_KB) {
+if (shellKb > MAX_SHELL_GZIP_KB) {
+  console.error(`Shell budget exceeded: ${shellKb.toFixed(2)} KB gz > ${MAX_SHELL_GZIP_KB} KB gz`);
+  process.exit(1);
+}
+if (lazyKb > MAX_LAZY_3D_GZIP_KB) {
   console.error(
-    `Bundle budget exceeded: ${totalGzipKb.toFixed(2)} KB gz > ${MAX_TOTAL_GZIP_KB} KB gz`
+    `Lazy 3D budget exceeded: ${lazyKb.toFixed(2)} KB gz > ${MAX_LAZY_3D_GZIP_KB} KB gz`
   );
   process.exit(1);
 }
 
-console.log(`Bundle size OK (under ${MAX_TOTAL_GZIP_KB} KB gz budget).`);
+console.log('Bundle size budgets OK!');

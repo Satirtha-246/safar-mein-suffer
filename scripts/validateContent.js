@@ -60,6 +60,28 @@ for (const file of ['darjeeling.json', 'goa.json', 'common.json']) {
 const destinations = readJson('destinations.json');
 console.log(`Checked destinations.json: ${destinations.length} destinations`);
 
+const hubsDir = path.join(CONTENT_DIR, 'hubs');
+if (fs.existsSync(hubsDir)) {
+  for (const file of fs.readdirSync(hubsDir).filter((f) => f.endsWith('.json'))) {
+    const hub = JSON.parse(fs.readFileSync(path.join(hubsDir, file), 'utf8'));
+    const limit = hub.halfExtent ?? 0;
+    if (limit < 10) {
+      errors.push(`hubs/${file}: halfExtent must be >= 10`);
+    }
+    const ids = new Set();
+    for (const station of hub.stations ?? []) {
+      if (!KEBAB_CASE.test(station.id ?? '') || ids.has(station.id)) {
+        errors.push(`hubs/${file}: invalid or duplicate station id "${station.id}"`);
+      }
+      ids.add(station.id);
+      if (Math.abs(station.x) >= limit || Math.abs(station.z) >= limit) {
+        errors.push(`hubs/${file}/${station.id}: station outside hub bounds`);
+      }
+    }
+    console.log(`Checked hubs/${file}: ${(hub.stations ?? []).length} stations`);
+  }
+}
+
 if (errors.length > 0) {
   console.error('\nContent validation failed:');
   for (const err of errors) {
