@@ -63,7 +63,7 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Bargaining mini-game
 - [x] Destination quiz
 - [ ] Icons, illustrations and animations
-- [ ] Sounds with a mute button
+- [x] Sounds with a mute button
 - [ ] Mobile layout fixes
 
 ## Phase 5: Launch
