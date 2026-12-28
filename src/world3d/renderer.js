@@ -18,7 +18,7 @@ export function createManagedRenderer(container, options = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.04;
 
   if (!options.lowQuality) {
     renderer.shadowMap.enabled = true;
@@ -68,8 +68,11 @@ export function disposeSceneResources(root) {
     if (obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of mats) {
-        mat.map?.dispose?.();
-        mat.bumpMap?.dispose?.();
+        if (mat.map && !mat.map.userData?.shared) mat.map.dispose?.();
+        if (mat.normalMap && !mat.normalMap.userData?.shared) mat.normalMap.dispose?.();
+        if (mat.roughnessMap && !mat.roughnessMap.userData?.shared) mat.roughnessMap.dispose?.();
+        if (mat.aoMap && !mat.aoMap.userData?.shared) mat.aoMap.dispose?.();
+        if (mat.bumpMap && !mat.bumpMap.userData?.shared) mat.bumpMap.dispose?.();
         mat.dispose?.();
       }
     }

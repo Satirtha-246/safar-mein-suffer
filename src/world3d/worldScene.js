@@ -1,23 +1,41 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { findNearestStation } from '../game/movement.js';
 import { stepSimulation } from '../game/simulation.js';
+import {
+  createAtmosphericParticles,
+  createContactShadow,
+  createVolumetricSunShafts,
+} from './atmosphereFx.js';
 import { createAvatarRig } from './avatarRig.js';
-import { addPrayerFlags, createWeatherSystem } from './biomeBuilders.js';
+import { addPrayerFlags } from './biomeBuilders.js';
 import { createThirdPersonCamera } from './cameraRig.js';
 import {
   buildDetailedLandmark,
   buildDetailedVehicle,
   populateBigEnvironment,
 } from './detailedAssets.js';
-import { createPbrTexturePair, createRealisticSkyDome } from './pbrTextures.js';
+import {
+  createHdriSkyEnvironment,
+  createPbrTexturePair,
+  createRealisticSkyDome,
+} from './pbrTextures.js';
+import { createPostFxPipeline } from './postFx.js';
 import { createManagedRenderer, disposeSceneResources } from './renderer.js';
 import { buildBigTerrainMesh, buildCurvedRoads, getTerrainHeight } from './terrain.js';
 import { createTextSprite } from './textures.js';
 
 /**
- * Big, realistic-styled 3D world scene (340x340 m rolling terrain, smooth PBR textures,
- * soft shadows, detailed multi-part vehicles & buildings, reflective water, weather FX).
- * Zero giant downloads — ready to drop in external .glb models via gltfLoader.js!
+ * Big realistic 3D world scene featuring:
+ * - Seamless periodic procedural noise, normal, roughness & AO maps
+ * - Procedural HDRI equirectangular sky + PMREMGenerator environment lighting
+ * - Player-following 2048px PCFSoftShadowMap + grounded contact AO shadows
+ * - Planar water reflections (Reflector) in Goa, Kerala & Kashmir
+ * - Backlit subsurface scattering on foliage & skin
+ * - Volumetric sun god rays & warm lamp light cones
+ * - Layered weather/mote/footstep particles
+ * - Single-pass cinema color grading + speed/turn motion blur
+ * - Free Fire / BGMI-style unrestricted 360° horizontal + vertical camera!
  * @param {{
  *   container: HTMLElement,
  *   hub: Record<string, any>,
@@ -55,45 +73,65 @@ export function mountWorldScene({
   const scene = new THREE.Scene();
   const fogHex = hub.weather?.fogColor ?? '#d7ebf2';
   scene.background = new THREE.Color(fogHex);
-  scene.fog = new THREE.FogExp2(fogHex, biome === 'goa' ? 0.0042 : 0.0052);
+  scene.fog = new THREE.FogExp2(fogHex, biome === 'goa' ? 0.0038 : 0.0046);
 
-  // Smooth sunlit sky gradient dome + glowing sun disc
-  scene.add(
-    createRealisticSkyDome(
-      hub.weather?.skyTop ?? '#4a90c2',
-      '#a8cde6',
-      hub.weather?.skyBottom ?? '#e9f2f7',
-      320
-    )
+  // Shared sun direction drives HDRI sky, directional shadow light, SSS, and volumetric shafts
+  const sunDir = new THREE.Vector3(0.48, 0.56, -0.67).normalize();
+
+  // Procedural HDRI equirectangular sky + PMREM environment IBL (or dome fallback on lowQuality)
+  let hdriEnv = null;
+  if (!lowQuality) {
+    hdriEnv = createHdriSkyEnvironment(renderer, {
+      topHex: hub.weather?.skyTop ?? '#3c80ba',
+      midHex: biome === 'goa' ? '#f3c68f' : '#9cc8e6',
+      horizonHex: hub.weather?.skyBottom ?? '#e9f2f7',
+      groundHex: hub.weather?.groundColor ?? '#4f6b4e',
+      sunDir,
+      sunHex: biome === 'goa' ? '#ffe8ad' : '#fff7dc',
+    });
+    scene.background = hdriEnv.backgroundTexture;
+    scene.environment = hdriEnv.envMap;
+    scene.environmentIntensity = 0.85;
+  } else {
+    scene.add(
+      createRealisticSkyDome(
+        hub.weather?.skyTop ?? '#4a90c2',
+        '#a8cde6',
+        hub.weather?.skyBottom ?? '#e9f2f7',
+        340
+      )
+    );
+  }
+
+  const camRig = createThirdPersonCamera(initialSize.aspect, (x, z) =>
+    getTerrainHeight(x, z, biome)
   );
-  const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(14, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false })
+
+  // Balanced Hemisphere bounce + high-res soft shadow-casting sun light
+  const hemiLight = new THREE.HemisphereLight(
+    biome === 'goa' ? 0xfff4e0 : 0xeef6ff,
+    0x4d604b,
+    lowQuality ? 1.1 : 0.72
   );
-  sunDisc.position.set(110, 125, -180);
-  scene.add(sunDisc);
-
-  const camRig = createThirdPersonCamera(initialSize.aspect);
-
-  // Balanced Hemisphere + Shadow-Casting Sun DirectionalLight
-  const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x566852, 1.15);
-  const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.85);
-  sunLight.position.set(42, 64, 34);
+  const sunLight = new THREE.DirectionalLight(biome === 'goa' ? 0xffe4b5 : 0xfff3d8, 2.05);
+  sunLight.position.copy(sunDir).multiplyScalar(78);
   if (!lowQuality) {
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.radius = 3.2;
     sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 180;
-    const d = 55;
+    sunLight.shadow.camera.far = 185;
+    const d = 42;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
     sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.bias = -0.0003;
+    sunLight.shadow.normalBias = 0.04;
   }
-  scene.add(hemiLight, sunLight);
+  scene.add(hemiLight, sunLight, sunLight.target);
 
-  // Smooth procedural PBR textures (256px seamless fBm + bump!)
+  // Seamless periodic procedural PBR textures (albedo + normal + roughness + AO!)
   const terrainPbr = createPbrTexturePair(
     hub.weather?.groundColor ?? '#74a870',
     biome === 'goa' ? '#d4b47c' : biome === 'kashmir' ? '#b8cde0' : '#4a754c',
@@ -115,29 +153,52 @@ export function mountWorldScene({
     scene.add(road);
   }
 
-  // Animated reflective water plane for coastal/lake biomes!
-  let waterMesh = null;
+  // Real-time planar reflections (Reflector) on water in coastal/lake biomes!
+  let waterOverlay = null;
+  let waterReflector = null;
+  const baseWaterY = biome === 'goa' ? -0.35 : -0.9;
   if (biome === 'goa' || biome === 'kerala' || biome === 'kashmir') {
-    const waterMat = new THREE.MeshStandardMaterial({
+    const waterGeo = new THREE.PlaneGeometry(340, 180, 12, 8);
+    if (!lowQuality) {
+      waterReflector = new Reflector(waterGeo, {
+        clipBias: 0.003,
+        textureWidth: 512,
+        textureHeight: 512,
+        color: biome === 'goa' ? 0x86c5e5 : biome === 'kerala' ? 0x6ea8a4 : 0x7da8cf,
+      });
+      waterReflector.rotation.x = -Math.PI / 2;
+      waterReflector.position.set(0, baseWaterY, -125);
+      scene.add(waterReflector);
+    }
+
+    const overlayMat = new THREE.MeshStandardMaterial({
       color: biome === 'goa' ? 0x0ea5e9 : biome === 'kerala' ? 0x168080 : 0x1e5c8a,
       roughness: 0.14,
-      metalness: 0.58,
+      metalness: 0.45,
       transparent: true,
-      opacity: 0.88,
+      opacity: lowQuality ? 0.9 : 0.44,
     });
-    waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 180, 16, 8), waterMat);
-    waterMesh.rotation.x = -Math.PI / 2;
-    waterMesh.position.set(0, biome === 'goa' ? -0.35 : -0.9, -125);
-    scene.add(waterMesh);
+    waterOverlay = new THREE.Mesh(new THREE.PlaneGeometry(340, 180, 16, 8), overlayMat);
+    waterOverlay.rotation.x = -Math.PI / 2;
+    waterOverlay.position.set(0, baseWaterY + 0.05, -125);
+    scene.add(waterOverlay);
   }
 
-  // Big surrounding forests, boulders, and road lamps
-  populateBigEnvironment(scene, biome, hub.weather?.accentTree ?? 'pine', lowQuality);
+  // Surrounding forests (with backlit SSS), boulders, and warm road lamps (with volumetric cones)
+  populateBigEnvironment(scene, biome, hub.weather?.accentTree ?? 'pine', lowQuality, sunDir);
   if (biome === 'darjeeling' || biome === 'himachal' || biome === 'arunachal') {
     addPrayerFlags(scene);
   }
 
-  // Detailed hero vehicle parked near station hub (grounded to terrain!)
+  // Volumetric sun god-ray shafts fanning softly across the valley
+  const sunShafts = createVolumetricSunShafts(
+    sunDir,
+    biome === 'goa' ? 0xffdfb0 : 0xfff0c4,
+    lowQuality
+  );
+  scene.add(sunShafts.group);
+
+  // Detailed hero vehicle parked near station hub (grounded + contact shadow)
   const vehicle = buildDetailedVehicle(hub.weather?.vehicle ?? 'toy-train');
   const vx = -14;
   const vz = 12.5;
@@ -151,7 +212,7 @@ export function mountWorldScene({
     scene.add(landmark);
   }
 
-  // Interactive role stations with crisp pillars, glowing rings & clear signs
+  // Interactive role stations with kiosks, contact AO shadows, glowing rings & signs
   const stationVisuals = [];
   for (const station of hub.stations ?? []) {
     const sy = getTerrainHeight(station.x, station.z, biome);
@@ -160,23 +221,34 @@ export function mountWorldScene({
     const kiosk = new THREE.Group();
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.15, 1.3, 0.35, 16),
-      new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({
+        map: roadPbr.map,
+        normalMap: roadPbr.normalMap,
+        roughnessMap: roadPbr.roughnessMap,
+        aoMap: roadPbr.aoMap,
+        roughness: 0.9,
+      })
     );
     base.position.y = 0.175;
     const stand = new THREE.Mesh(
       new THREE.CylinderGeometry(0.85, 0.92, 1.85, 16),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.12 })
+      new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.16 })
     );
     stand.position.y = 1.25;
     const canopy = new THREE.Mesh(
       new THREE.ConeGeometry(1.55, 0.95, 16),
-      new THREE.MeshStandardMaterial({ map: roofPbr.map, roughness: 0.6 })
+      new THREE.MeshStandardMaterial({
+        map: roofPbr.map,
+        normalMap: roofPbr.normalMap,
+        roughnessMap: roofPbr.roughnessMap,
+        roughness: 0.72,
+      })
     );
     canopy.position.y = 2.65;
-    kiosk.add(base, stand, canopy);
+    kiosk.add(base, stand, canopy, createContactShadow(1.85, 0.56));
     kiosk.position.set(station.x, sy, station.z);
     kiosk.traverse((c) => {
-      if (c.isMesh) {
+      if (c.isMesh && c.renderOrder !== 1) {
         c.castShadow = true;
         c.receiveShadow = true;
       }
@@ -201,8 +273,8 @@ export function mountWorldScene({
       new THREE.MeshStandardMaterial({
         color,
         emissive: color,
-        emissiveIntensity: 0.55,
-        roughness: 0.2,
+        emissiveIntensity: 0.65,
+        roughness: 0.18,
       })
     );
     beacon.position.set(station.x, sy + 3.7, station.z);
@@ -215,12 +287,16 @@ export function mountWorldScene({
     stationVisuals.push({ ring, beacon, station, baseY: sy + 3.7 });
   }
 
-  const weather = createWeatherSystem(scene, hub.weather?.type ?? 'fog', 56, lowQuality);
+  // Multi-layer particles: biome weather + golden floating motes + footstep dust puffs
+  const particles = createAtmosphericParticles(scene, hub.weather?.type ?? 'fog', 56, lowQuality);
   const avatar = createAvatarRig(initialRole, playerName);
   scene.add(avatar.group);
 
+  // Unified post-processing: cinema color grading + speed/turn motion blur + ACES OutputPass
+  const postFx = createPostFxPipeline(renderer, scene, camRig.camera, biome, lowQuality);
+  postFx.resize(initialSize.width, initialSize.height, renderer.getPixelRatio());
+
   const remotes = new Map();
-  // Walkable playable radius expanded to 108x108 m (halfExtent 54)!
   const playableHalf = 54;
 
   let simState = {
@@ -250,26 +326,49 @@ export function mountWorldScene({
   let fpsTimer = 0;
   let disposed = false;
 
-  let dragX = null;
+  // Multi-touch safe Free Fire / BGMI 360° look controls (supports simultaneous joystick + look!)
+  let lookPointerId = null;
+  let lastLookX = 0;
+  let lastLookY = 0;
+
   function onPointerDown(event) {
-    dragX = event.clientX;
+    if (lookPointerId !== null) return;
+    lookPointerId = event.pointerId;
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+    canvas.setPointerCapture?.(event.pointerId);
+    canvas.classList.add('world-canvas-dragging');
   }
   function onPointerMove(event) {
-    if (dragX === null) return;
-    const delta = event.clientX - dragX;
-    dragX = event.clientX;
-    camRig.addOrbit(-delta * 0.008);
+    if (event.pointerId !== lookPointerId) return;
+    const dx = event.clientX - lastLookX;
+    const dy = event.clientY - lastLookY;
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+    const sensitivity = event.pointerType === 'touch' ? 0.0085 : 0.0068;
+    // Unrestricted 360° horizontal yaw + smooth vertical pitch!
+    camRig.addOrbit(-dx * sensitivity, dy * sensitivity * 0.72);
   }
-  function onPointerUp() {
-    dragX = null;
+  function onPointerUp(event) {
+    if (event.pointerId !== lookPointerId) return;
+    lookPointerId = null;
+    canvas.classList.remove('world-canvas-dragging');
+  }
+  function onWheel(event) {
+    event.preventDefault();
+    camRig.addZoom(event.deltaY * 0.006);
   }
   function onResize() {
-    camRig.setAspect(resize().aspect);
+    const next = resize();
+    camRig.setAspect(next.aspect);
+    postFx.resize(next.width, next.height, renderer.getPixelRatio());
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('resize', onResize);
 
   const startY = getTerrainHeight(simState.players.local.x, simState.players.local.z, biome);
@@ -278,8 +377,10 @@ export function mountWorldScene({
   function tick(now) {
     if (disposed) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    const timeSec = now * 0.001;
     lastTime = now;
 
+    // Camera-relative movement: W/Up always pushes straight where your 360° camera aims!
     const orbit = camRig.getOrbitYaw();
     const cos = Math.cos(orbit);
     const sin = Math.sin(orbit);
@@ -298,9 +399,15 @@ export function mountWorldScene({
     avatar.update(groundedPlayer, dt, reducedMotion);
     camRig.update(groundedPlayer, dt, false);
 
+    // Keep soft shadow frustum centered on player for crisp shadows across the entire 108 m map
+    if (!lowQuality) {
+      sunLight.position.set(player.x + sunDir.x * 78, py + sunDir.y * 78, player.z + sunDir.z * 78);
+      sunLight.target.position.set(player.x, py, player.z);
+    }
+
     // Subtle animated water shimmer
-    if (waterMesh && !reducedMotion) {
-      waterMesh.position.y = (biome === 'goa' ? -0.35 : -0.9) + Math.sin(now * 0.0018) * 0.08;
+    if (waterOverlay && !reducedMotion) {
+      waterOverlay.position.y = baseWaterY + 0.05 + Math.sin(timeSec * 1.8) * 0.06;
     }
 
     for (const remote of remotes.values()) {
@@ -314,13 +421,14 @@ export function mountWorldScene({
       remote.rig.update(remote.current, dt, reducedMotion);
     }
 
-    const t = now * 0.002;
+    const t = timeSec * 2;
     for (const vis of stationVisuals) {
       vis.beacon.rotation.y = t;
       vis.beacon.position.y =
         vis.baseY + (reducedMotion ? 0 : Math.sin(t * 2 + vis.station.x) * 0.25);
     }
-    weather.update(dt);
+    sunShafts.update(timeSec);
+    particles.update(dt, timeSec, reducedMotion ? null : groundedPlayer);
 
     const nearest = findNearestStation(player, hub.stations ?? []);
     const nextId = nearest?.id ?? null;
@@ -334,7 +442,10 @@ export function mountWorldScene({
       onTransform({ x: player.x, z: player.z, yaw: Math.round(player.yaw * 100) / 100 });
     }
 
-    renderer.render(scene, camRig.camera);
+    // Render with cinema color grading + speed/turn motion blur
+    const speedNorm = reducedMotion ? 0 : Math.min(1.5, (player.speed ?? 0) / 8.5);
+    const turnVel = reducedMotion ? { vx: 0, vy: 0 } : camRig.consumeTurnVelocity(dt);
+    postFx.render(dt, speedNorm, turnVel.vx, turnVel.vy);
 
     frameCount += 1;
     fpsTimer += dt;
@@ -393,7 +504,7 @@ export function mountWorldScene({
       }
     },
     capturePostcard() {
-      renderer.render(scene, camRig.camera);
+      postFx.render(0.016, 0, 0, 0);
       try {
         return canvas.toDataURL('image/jpeg', 0.8);
       } catch {
@@ -416,15 +527,18 @@ export function mountWorldScene({
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
-      terrainPbr.map.dispose();
-      terrainPbr.bumpMap.dispose();
-      roadPbr.map.dispose();
-      roadPbr.bumpMap.dispose();
-      roofPbr.map.dispose();
-      roofPbr.bumpMap.dispose();
-      woodPbr.map.dispose();
-      woodPbr.bumpMap.dispose();
+      postFx.dispose();
+      waterReflector?.dispose?.();
+      hdriEnv?.dispose?.();
+      for (const pbr of [terrainPbr, roadPbr, roofPbr, woodPbr]) {
+        pbr.map.dispose();
+        pbr.normalMap.dispose();
+        pbr.roughnessMap.dispose();
+        pbr.aoMap.dispose();
+      }
       disposeSceneResources(scene);
       disposeRenderer();
     },

@@ -48,7 +48,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
   let objectivesDone = 0;
   let claimedSecrets = new Set();
   let mission = missionsData[0];
-  let toastText = 'Explore with joystick / WASD. Drag sky to orbit!';
+  let toastText = 'Left stick / WASD move · Drag anywhere 360° · Scroll zoom';
   let debugStats = '';
   let keysPressed = new Set();
   let joyInput = { dx: 0, dz: 0 };
@@ -531,6 +531,10 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
 
     minimap = createMinimap(hub);
 
+    const reticle = document.createElement('div');
+    reticle.className = 'world-reticle';
+    reticle.setAttribute('aria-hidden', 'true');
+
     const controlsRow = document.createElement('div');
     controlsRow.className = 'world-controls-row';
 
@@ -547,7 +551,7 @@ export function createWorldController({ sceneLayer, hudLayer, onExit }) {
     actionBtn.addEventListener('click', handleAction);
 
     controlsRow.append(joystick, actionBtn);
-    wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, minimap.el, controlsRow);
+    wrap.append(topRow, roleRow, emoteRow, toastEl, debugEl, reticle, minimap.el, controlsRow);
     return wrap;
   }
 

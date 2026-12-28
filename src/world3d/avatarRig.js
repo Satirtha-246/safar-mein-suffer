@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applySubsurfaceScattering, createContactShadow } from './atmosphereFx.js';
 import { createTextSprite } from './textures.js';
 
 const ROLE_COLORS = {
@@ -25,7 +26,8 @@ export function createAvatarRig(initialRole = 'leader', label = '') {
   const bodyPivot = new THREE.Group();
   group.add(bodyPivot);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xdfb088, roughness: 0.62 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xdfb088, roughness: 0.56 });
+  applySubsurfaceScattering(skinMat, new THREE.Vector3(0.48, 0.56, -0.67), 0xff8b6b, 0.3);
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x26323d, roughness: 0.78 });
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x231a15, roughness: 0.85 });
   const shirtMat = new THREE.MeshStandardMaterial({ color: 0xd99a00, roughness: 0.58 });
@@ -45,12 +47,8 @@ export function createAvatarRig(initialRole = 'leader', label = '') {
   ring.position.y = 0.05;
   group.add(ring);
 
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.58, 24),
-    new THREE.MeshBasicMaterial({ color: 0x18232d, transparent: true, opacity: 0.22 })
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.03;
+  const shadow = createContactShadow(0.95, 0.62);
+  shadow.position.y = 0.04;
   group.add(shadow);
 
   // Smooth rounded torso

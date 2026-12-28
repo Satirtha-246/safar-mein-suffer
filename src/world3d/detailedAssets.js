@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  applySubsurfaceScattering,
+  createContactShadow,
+  createLampLightCone,
+} from './atmosphereFx.js';
 import { createClockFaceTexture, createWindowTexture } from './pbrTextures.js';
 import { getTerrainHeight } from './terrain.js';
 
@@ -26,16 +31,22 @@ export function buildDetailedLandmark(obs, roofPbr, woodPbr) {
   });
   const roofMat = new THREE.MeshStandardMaterial({
     map: roofPbr.map,
-    bumpMap: roofPbr.bumpMap,
-    bumpScale: 0.16,
-    roughness: 0.65,
+    normalMap: roofPbr.normalMap,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    roughnessMap: roofPbr.roughnessMap,
+    aoMap: roofPbr.aoMap,
+    aoMapIntensity: 0.8,
+    roughness: 0.78,
     metalness: 0.08,
   });
   const woodMat = new THREE.MeshStandardMaterial({
     map: woodPbr.map,
-    bumpMap: woodPbr.bumpMap,
-    bumpScale: 0.1,
-    roughness: 0.78,
+    normalMap: woodPbr.normalMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughnessMap: woodPbr.roughnessMap,
+    aoMap: woodPbr.aoMap,
+    aoMapIntensity: 0.75,
+    roughness: 0.88,
   });
   const winMat = new THREE.MeshStandardMaterial({
     map: createWindowTexture(),
@@ -158,8 +169,9 @@ export function buildDetailedLandmark(obs, roofPbr, woodPbr) {
     group.add(plinth, body, roof, door, winL, winR, lantern);
   }
 
+  group.add(createContactShadow((obs.radius ?? 2) * 1.45, 0.52));
   group.traverse((child) => {
-    if (child.isMesh) {
+    if (child.isMesh && child.renderOrder !== 1) {
       child.castShadow = true;
       child.receiveShadow = true;
     }
@@ -324,8 +336,14 @@ export function buildDetailedVehicle(vehicleType) {
     );
   }
 
+  const vShadow = createContactShadow(
+    vehicleType === 'toy-train' ? 5.2 : vehicleType === 'scooter' ? 1.8 : 3.4,
+    0.58
+  );
+  vShadow.position.x = vehicleType === 'toy-train' ? -2.2 : 0;
+  group.add(vShadow);
   group.traverse((child) => {
-    if (child.isMesh) {
+    if (child.isMesh && child.renderOrder !== 1) {
       child.castShadow = true;
       child.receiveShadow = true;
     }
@@ -341,7 +359,13 @@ export function buildDetailedVehicle(vehicleType) {
  * @param {string} treeType
  * @param {boolean} lowQuality
  */
-export function populateBigEnvironment(scene, biome, treeType, lowQuality) {
+export function populateBigEnvironment(
+  scene,
+  biome,
+  treeType,
+  lowQuality,
+  sunDir = new THREE.Vector3(0.5, 0.7, 0.4)
+) {
   const treeCount = lowQuality ? 65 : 130;
   const dummy = new THREE.Object3D();
 
@@ -350,7 +374,16 @@ export function populateBigEnvironment(scene, biome, treeType, lowQuality) {
     roughness: 0.92,
   });
   const leafColor = treeType === 'chinar' ? 0xc2410c : treeType === 'palm' ? 0x2f855a : 0x2b613e;
-  const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.85 });
+  const sssColor = treeType === 'chinar' ? 0xff9b3a : 0x9ce05a;
+  const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.82 });
+  const leafMatTop = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(leafColor).offsetHSL(0.01, 0, 0.06),
+    roughness: 0.78,
+  });
+  if (!lowQuality) {
+    applySubsurfaceScattering(leafMat, sunDir, sssColor, 0.52);
+    applySubsurfaceScattering(leafMatTop, sunDir, sssColor, 0.6);
+  }
 
   const trunks = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.18, 0.34, treeType === 'palm' ? 5.6 : 3.0, 8),
@@ -368,10 +401,7 @@ export function populateBigEnvironment(scene, biome, treeType, lowQuality) {
     treeType === 'pine'
       ? new THREE.ConeGeometry(1.7, 3.0, 10)
       : new THREE.SphereGeometry(1.5, 10, 8),
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color(leafColor).offsetHSL(0.01, 0, 0.06),
-      roughness: 0.82,
-    }),
+    leafMatTop,
     treeCount
   );
 
@@ -458,6 +488,13 @@ export function populateBigEnvironment(scene, biome, treeType, lowQuality) {
     pole.position.set(lx, ly + 2.1, lz);
     const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), bulbMat);
     globe.position.set(lx, ly + 4.35, lz);
-    scene.add(pole, globe);
+    const lampShadow = createContactShadow(0.75, 0.42);
+    lampShadow.position.set(lx, ly + 0.05, lz);
+    scene.add(pole, globe, lampShadow);
+    if (!lowQuality) {
+      const cone = createLampLightCone(0xffdc8a);
+      cone.position.set(lx, ly + 2.25, lz);
+      scene.add(cone);
+    }
   }
 }

@@ -107,9 +107,12 @@ export function buildBigTerrainMesh(biome, pbr) {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: pbr.map,
-    bumpMap: pbr.bumpMap,
-    bumpScale: 0.28,
-    roughness: biome === 'kashmir' ? 0.72 : 0.88,
+    normalMap: pbr.normalMap,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: pbr.roughnessMap,
+    aoMap: pbr.aoMap,
+    aoMapIntensity: 0.72,
+    roughness: biome === 'kashmir' ? 0.78 : 0.94,
     metalness: 0.02,
   });
 
@@ -127,10 +130,13 @@ export function buildBigTerrainMesh(biome, pbr) {
 export function buildCurvedRoads(biome, roadPbr) {
   const mat = new THREE.MeshStandardMaterial({
     map: roadPbr.map,
-    bumpMap: roadPbr.bumpMap,
-    bumpScale: 0.12,
-    roughness: 0.86,
-    metalness: 0.04,
+    normalMap: roadPbr.normalMap,
+    normalScale: new THREE.Vector2(1.3, 1.3),
+    roughnessMap: roadPbr.roughnessMap,
+    aoMap: roadPbr.aoMap,
+    aoMapIntensity: 0.85,
+    roughness: 0.92,
+    metalness: 0.05,
   });
 
   const paths = [
