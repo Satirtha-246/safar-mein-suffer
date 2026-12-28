@@ -175,7 +175,6 @@ export async function joinRoom(rawCode, name) {
     await set(ref(db, `rooms/${code}/players/${user.uid}`), {
       name: playerName,
       choice: null,
-      roles: {},
       connected: true,
       ready: false,
       lastSeen: serverTimestamp(),
