@@ -331,6 +331,20 @@ export async function writePlayerRoles(code, assignedByUid) {
 }
 
 /**
+ * Listen to Firebase server clock offset so countdown timers stay synced across phones.
+ * @param {(offsetMs: number) => void} callback
+ * @returns {() => void}
+ */
+export function watchServerTimeOffset(callback) {
+  const { db } = getFirebaseServices();
+  const offsetRef = ref(db, '.info/serverTimeOffset');
+  return onValue(offsetRef, (snapshot) => {
+    const value = snapshot.val();
+    callback(typeof value === 'number' ? value : 0);
+  });
+}
+
+/**
  * Attempt to claim host ownership if the previous host disconnected.
  * Uses a transaction so two players do not overwrite each other cleanly.
  * @param {string} code
