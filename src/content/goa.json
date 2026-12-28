@@ -1,0 +1,142 @@
+[
+  {
+    "id": "scooter-rental-check",
+    "slot": "morning",
+    "role": "cashier",
+    "text": "You arrive in North Goa and need scooters for the group. Which shop do you pick?",
+    "options": [
+      {
+        "id": "verified-shop-helmets",
+        "label": "Verified shop with helmets and photos",
+        "effects": { "money": -1200, "energy": 5, "fun": 15, "friendship": 5 }
+      },
+      {
+        "id": "walk-and-bus-pass",
+        "label": "Use local buses and walk to nearby beaches",
+        "effects": { "money": 0, "energy": -15, "fun": 5, "friendship": 0 }
+      },
+      {
+        "id": "cheap-roadside-scooter",
+        "label": "Grab the cheapest roadside scooter without checking",
+        "effects": { "money": -700, "energy": -10, "fun": 5, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "baga-parking-rush",
+    "slot": "morning",
+    "role": "leader",
+    "text": "Baga Beach parking is packed and the afternoon sun is heating up fast.",
+    "options": [
+      {
+        "id": "quiet-south-beach",
+        "label": "Ride 20 minutes to a calmer beach",
+        "effects": { "money": 0, "energy": -5, "fun": 15, "friendship": 10 }
+      },
+      {
+        "id": "paid-valet-lot",
+        "label": "Pay for shaded private parking",
+        "effects": { "money": -400, "energy": 5, "fun": 5, "friendship": 0 }
+      },
+      {
+        "id": "circle-for-spots",
+        "label": "Keep circling in traffic for a free spot",
+        "effects": { "money": 0, "energy": -18, "fun": -10, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "old-goa-trivia",
+    "slot": "afternoon",
+    "role": "leader",
+    "placeholderMinigame": "quiz",
+    "text": "A local guide in Old Goa quizzes your group on fort and church history!",
+    "options": [
+      {
+        "id": "team-huddle-answer",
+        "label": "Huddle up and answer together",
+        "effects": { "money": 0, "energy": 0, "fun": 15, "friendship": 10 }
+      },
+      {
+        "id": "hire-walking-guide",
+        "label": "Hire a friendly guide for stories",
+        "effects": { "money": -900, "energy": 5, "fun": 15, "friendship": 5 }
+      },
+      {
+        "id": "shade-coconut-break",
+        "label": "Skip the quiz and rest in the shade",
+        "effects": { "money": 0, "energy": 10, "fun": -5, "friendship": 0 }
+      }
+    ]
+  },
+  {
+    "id": "beach-pack-essentials",
+    "slot": "afternoon",
+    "role": "health-guard",
+    "placeholderMinigame": "packing",
+    "text": "The UV index is high before your beach hop. Pack smart!",
+    "options": [
+      {
+        "id": "sunscreen-and-water",
+        "label": "Pack sunscreen, caps and extra water",
+        "effects": { "money": 0, "energy": 5, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "buy-coconut-water",
+        "label": "Stop for chilled tender coconuts on the way",
+        "effects": { "money": -400, "energy": 10, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "forget-water-run",
+        "label": "Rush out light with no sun protection",
+        "effects": { "money": 0, "energy": -20, "fun": 5, "friendship": -5 }
+      }
+    ]
+  },
+  {
+    "id": "beach-shack-dinner",
+    "slot": "evening",
+    "role": "foodie",
+    "text": "Waves sparkle at sunset. Everyone wants dinner near the sand!",
+    "options": [
+      {
+        "id": "local-goan-thali",
+        "label": "Order fresh Goan thalis at a local shack",
+        "effects": { "money": -900, "energy": 15, "fun": 15, "friendship": 10 }
+      },
+      {
+        "id": "luxury-beach-club",
+        "label": "Splurge on the famous beach club",
+        "effects": { "money": -2600, "energy": 10, "fun": 20, "friendship": 5 }
+      },
+      {
+        "id": "sunset-bakery-snacks",
+        "label": "Share bakery puffs and watch the waves",
+        "effects": { "money": 0, "energy": 5, "fun": 5, "friendship": 5 }
+      }
+    ]
+  },
+  {
+    "id": "night-market-cash-limit",
+    "slot": "evening",
+    "role": "cashier",
+    "text": "The night market is buzzing and everyone spots something fun to buy.",
+    "options": [
+      {
+        "id": "set-group-cap",
+        "label": "Agree on a small ₹500 group snack cap",
+        "effects": { "money": -500, "energy": 5, "fun": 10, "friendship": 10 }
+      },
+      {
+        "id": "window-shop-music",
+        "label": "Just listen to live music and window shop",
+        "effects": { "money": 0, "energy": -5, "fun": 10, "friendship": 5 }
+      },
+      {
+        "id": "buy-impulsively",
+        "label": "Skip tracking and buy everything",
+        "effects": { "money": -2000, "energy": -5, "fun": 15, "friendship": -5 }
+      }
+    ]
+  }
+]

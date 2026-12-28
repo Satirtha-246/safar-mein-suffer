@@ -1,0 +1,96 @@
+{
+  "packing": {
+    "darjeeling": {
+      "id": "packing-darjeeling",
+      "title": "Pack for Misty Darjeeling",
+      "maxWeight": 8,
+      "items": [
+        { "id": "raincoat", "label": "Raincoat", "weight": 2, "essential": true },
+        { "id": "warm-jacket", "label": "Warm Jacket", "weight": 3, "essential": true },
+        { "id": "water-bottle", "label": "Water Bottle", "weight": 1, "essential": true },
+        { "id": "first-aid", "label": "First-Aid Kit", "weight": 1, "essential": true },
+        { "id": "power-bank", "label": "Power Bank", "weight": 1, "essential": false },
+        { "id": "hair-dryer", "label": "Hair Dryer", "weight": 3, "essential": false },
+        { "id": "extra-shoes", "label": "Extra Party Shoes", "weight": 3, "essential": false },
+        { "id": "snacks-pack", "label": "Dry Snacks", "weight": 1, "essential": false }
+      ]
+    },
+    "goa": {
+      "id": "packing-goa",
+      "title": "Pack for Sunny Goa",
+      "maxWeight": 7,
+      "items": [
+        { "id": "sunscreen", "label": "Sunscreen", "weight": 1, "essential": true },
+        { "id": "water-bottle", "label": "Water Bottle", "weight": 2, "essential": true },
+        { "id": "flip-flops", "label": "Flip-Flops", "weight": 1, "essential": true },
+        { "id": "id-card", "label": "ID & Licence", "weight": 1, "essential": true },
+        { "id": "sunglasses", "label": "Sunglasses", "weight": 1, "essential": false },
+        { "id": "heavy-jeans", "label": "3 Heavy Jeans", "weight": 4, "essential": false },
+        { "id": "portable-fan", "label": "Desk Fan", "weight": 3, "essential": false },
+        { "id": "beach-towel", "label": "Beach Towel", "weight": 1, "essential": false }
+      ]
+    }
+  },
+  "bargain": {
+    "darjeeling": {
+      "id": "bargain-darjeeling",
+      "itemName": "Warm Mall Road Jacket",
+      "askingPrice": 1600,
+      "minAcceptPrice": 700,
+      "fairPrice": 950,
+      "maxTurns": 3,
+      "presets": [500, 750, 900, 1200]
+    },
+    "goa": {
+      "id": "bargain-goa",
+      "itemName": "Beach Market Bundle",
+      "askingPrice": 1200,
+      "minAcceptPrice": 500,
+      "fairPrice": 750,
+      "maxTurns": 3,
+      "presets": [350, 550, 700, 950]
+    }
+  },
+  "quiz": {
+    "darjeeling": [
+      {
+        "id": "dj-q1",
+        "question": "Which UNESCO World Heritage railway runs to Darjeeling?",
+        "options": ["Konkan Railway", "Darjeeling Himalayan Railway", "Deccan Odyssey"],
+        "answerIndex": 1
+      },
+      {
+        "id": "dj-q2",
+        "question": "Which famous peak is viewed at sunrise from Tiger Hill?",
+        "options": ["Kanchenjunga", "Nanda Devi", "Anamudi"],
+        "answerIndex": 0
+      },
+      {
+        "id": "dj-q3",
+        "question": "Which crop is Darjeeling world-famous for?",
+        "options": ["Saffron", "Coffee", "Tea"],
+        "answerIndex": 2
+      }
+    ],
+    "goa": [
+      {
+        "id": "goa-q1",
+        "question": "Which 17th-century Portuguese fort overlooks Sinquerim Beach?",
+        "options": ["Fort Aguada", "Golkonda Fort", "Amber Fort"],
+        "answerIndex": 0
+      },
+      {
+        "id": "goa-q2",
+        "question": "Which river flows along Panaji in North Goa?",
+        "options": ["Godavari", "Mandovi", "Kaveri"],
+        "answerIndex": 1
+      },
+      {
+        "id": "goa-q3",
+        "question": "Which UNESCO-listed Old Goa church holds St. Francis Xavier's relics?",
+        "options": ["Basilica of Bom Jesus", "San Thome Basilica", "St. Paul's Cathedral"],
+        "answerIndex": 0
+      }
+    ]
+  }
+}

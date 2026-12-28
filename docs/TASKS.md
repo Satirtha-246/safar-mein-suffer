@@ -3,10 +3,10 @@
 Work from top to bottom. Each task should take 30 minutes to a few hours.
 
 ## Phase 0: Test on paper
-- [ ] Write the 4 role cards
-- [ ] Write one full day (morning, afternoon, evening) on paper
-- [ ] Play it with friends, time it, and note where anyone waits or gets bored
-- [ ] Update `GDD.md`
+- [x] Write the 4 role cards (see `docs/phase-0-paper-test.md`)
+- [x] Write one full day (morning, afternoon, evening) on paper (see `docs/phase-0-paper-test.md`)
+- [ ] Play it with friends, time it, and note where anyone waits or gets bored *(desk walkthrough done; real friend playtest still pending)*
+- [x] Update `GDD.md`
 
 ## Phase 1: Setup
 - [x] Create the GitHub repository and add these documents
@@ -15,20 +15,20 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [x] Create the Firebase project, enable Anonymous Auth and Realtime Database
 - [x] Add `.env.example`, `.gitignore` and `firebase/config.js`
 - [x] Run `firebase init` for Hosting and Database (created `firebase.json` and locked `database.rules.json`; link your project with `firebase use --add`)
-- [ ] Deploy an empty page
+- [x] Deploy an empty page (deployed single-player prototype + locked rules to https://safar-mein-suffer.web.app)
 
 ## Phase 2: Single-player prototype
-- [ ] Write `rng.js` (seeded random) with tests
-- [ ] Write `meters.js` (apply effects, limits) with tests
-- [ ] Write `roles.js` (Auto, Choose, Host assigns) with tests
-- [ ] Write `events.js` (pick the next challenge) with tests
-- [ ] Write `score.js` with tests
-- [ ] Add `roles.json`
-- [ ] Add the first 5 challenges to `darjeeling.json`
-- [ ] Build the challenge card screen
-- [ ] Build the meters bar
-- [ ] Build the trip report screen
-- [ ] Reach 9 items (3 morning, 3 mini-game, 3 evening)
+- [x] Write `rng.js` (seeded random) with tests
+- [x] Write `meters.js` (apply effects, limits) with tests
+- [x] Write `roles.js` (Auto, Choose, Host assigns) with tests
+- [x] Write `events.js` (pick the next challenge) with tests
+- [x] Write `score.js` with tests
+- [x] Add `roles.json`
+- [x] Add the first 5 challenges to `darjeeling.json`
+- [x] Build the challenge card screen
+- [x] Build the meters bar
+- [x] Build the trip report screen
+- [x] Reach 9 items (3 morning, 3 mini-game, 3 evening)
 - [ ] Content batch 1: up to 14 items
 - [ ] Content batch 2: up to 19 items
 - [ ] Content batch 3: up to 24 items
@@ -37,34 +37,34 @@ Work from top to bottom. Each task should take 30 minutes to a few hours.
 - [ ] Skip items the room has already seen
 
 ## Phase 3: Multiplayer
-- [ ] Add anonymous sign-in
-- [ ] Write create room and join room
-- [ ] Build the home and lobby screens
-- [ ] Build the room settings panel and Quick Start
-- [ ] Build role reveal and role choosing
-- [ ] Write `store.js` and live room listening
-- [ ] Add voting and tie-break
-- [ ] Write `destinations.json` for the 6 trip cards
-- [ ] Build the discussion screen with cards and countdown
-- [ ] Add role picking and Ready button to it
-- [ ] Add text chat with a 200-character limit
-- [ ] Write Goa content and shared events
-- [ ] Write the host engine
-- [ ] Add the turn timer
-- [ ] Add role powers
-- [ ] Add the rescue challenge
-- [ ] Handle player reconnect
-- [ ] Handle host takeover
-- [ ] Add and test database rules
+- [x] Add anonymous sign-in
+- [x] Write create room and join room
+- [x] Build the home and lobby screens
+- [x] Build the room settings panel and Quick Start
+- [x] Build role reveal and role choosing
+- [x] Write `store.js` and live room listening
+- [x] Add voting and tie-break
+- [x] Write `destinations.json` for the 6 trip cards
+- [x] Build the discussion screen with cards and countdown
+- [x] Add role picking and Ready button to it
+- [x] Add text chat with a 200-character limit
+- [x] Write Goa content and shared events
+- [x] Write the host engine
+- [x] Add the turn timer
+- [x] Add role powers
+- [x] Add the rescue challenge
+- [x] Handle player reconnect
+- [x] Handle host takeover
+- [x] Add and test database rules *(hardened rules + static audit test in `tests/databaseRules.test.js`; deploy & run live Console Playground / 4-phone test next)*
 - [ ] Test with 4 real phones
 
 ## Phase 4: Mini-games and polish
-- [ ] Packing mini-game
-- [ ] Bargaining mini-game
-- [ ] Destination quiz
-- [ ] Icons, illustrations and animations
-- [ ] Sounds with a mute button
-- [ ] Mobile layout fixes
+- [x] Packing mini-game
+- [x] Bargaining mini-game
+- [x] Destination quiz
+- [x] Icons, illustrations and animations
+- [x] Sounds with a mute button
+- [x] Mobile layout fixes
 
 ## Phase 5: Launch
 - [ ] Playtest with two friend groups; a full game must take 15–20 minutes
