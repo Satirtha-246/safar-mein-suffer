@@ -1,0 +1,151 @@
+{
+  "id": "arunachal",
+  "name": "Arunachal Monastery Pass",
+  "biome": "arunachal",
+  "baseBudget": 21000,
+  "halfExtent": 36,
+  "spawn": { "x": 0, "z": 16 },
+  "weather": {
+    "type": "fog",
+    "fogColor": "#d7e4ec",
+    "skyTop": "#4a77a8",
+    "skyBottom": "#dbe8f2",
+    "groundColor": "#7f9979",
+    "roadColor": "#8b8f94",
+    "accentTree": "pine",
+    "vehicle": "sumo"
+  },
+  "obstacles": [
+    {
+      "id": "monastery-hall",
+      "kind": "tower",
+      "x": 0,
+      "z": -10,
+      "radius": 3.0,
+      "color": "#a83333"
+    },
+    { "id": "sumo-stand", "kind": "station", "x": -18, "z": 16, "radius": 4.0, "color": "#415a77" },
+    { "id": "permit-office", "kind": "house", "x": 19, "z": 12, "radius": 3.4, "color": "#e9dfc8" },
+    {
+      "id": "prayer-wheel",
+      "kind": "planter",
+      "x": 10,
+      "z": -15,
+      "radius": 1.8,
+      "color": "#d4a017"
+    }
+  ],
+  "stations": [
+    {
+      "id": "map-board",
+      "role": "leader",
+      "label": "Permit Map Desk",
+      "actionLabel": "Stamp Route (+8 Fr)",
+      "color": "#eab308",
+      "x": 0,
+      "z": 7,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "fuel-shop",
+      "role": "cashier",
+      "label": "Fuel & Toll Booth",
+      "actionLabel": "Inspect Toll Bill",
+      "color": "#0f766e",
+      "x": -14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 1050,
+      "scamChance": 0.45
+    },
+    {
+      "id": "thukpa-stall",
+      "role": "foodie",
+      "label": "Warm Thukpa Cafe",
+      "actionLabel": "Serve Thukpa (+18 St)",
+      "color": "#ea580c",
+      "x": 14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 450
+    },
+    {
+      "id": "altitude-tent",
+      "role": "health-guard",
+      "label": "Oxygen & Tea Aid",
+      "actionLabel": "Acclimate (+28 St)",
+      "color": "#dc2626",
+      "x": 14,
+      "z": 13,
+      "radius": 1.9,
+      "cost": 200
+    },
+    {
+      "id": "sumo-haggle",
+      "role": "negotiator",
+      "label": "4x4 Driver Stand",
+      "actionLabel": "Haggle Pass Fare",
+      "color": "#7c3aed",
+      "x": -14,
+      "z": 12,
+      "radius": 1.9,
+      "cost": 1100
+    },
+    {
+      "id": "fuel-rack",
+      "role": "luggage-manager",
+      "label": "4x4 Fuel & Gear",
+      "actionLabel": "Tie Down Jerrycans",
+      "color": "#0284c7",
+      "x": 6,
+      "z": 16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "photo-point",
+      "role": "photographer",
+      "label": "Monastery Courtyard",
+      "actionLabel": "Snap Postcard (+12 Fun)",
+      "color": "#db2777",
+      "x": -8,
+      "z": -16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "secret-lake",
+      "role": "explorer",
+      "label": "Hidden Alpine Lake",
+      "actionLabel": "Log Discovery (+₹600)",
+      "color": "#059669",
+      "x": 22,
+      "z": -19,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "signal-ridge",
+      "role": "navigator",
+      "label": "Ridge Signal Mast",
+      "actionLabel": "Restore GPS Signal",
+      "color": "#4f46e5",
+      "x": -22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "departure-gate",
+      "role": "any",
+      "label": "Sela Pass Gate",
+      "actionLabel": "Finish Day & Score",
+      "color": "#2563eb",
+      "x": 0,
+      "z": -24,
+      "radius": 2.4,
+      "cost": 0
+    }
+  ]
+}

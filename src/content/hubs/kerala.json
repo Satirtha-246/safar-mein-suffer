@@ -1,0 +1,144 @@
+{
+  "id": "kerala",
+  "name": "Kerala Backwaters",
+  "biome": "kerala",
+  "baseBudget": 20000,
+  "halfExtent": 36,
+  "spawn": { "x": 0, "z": 16 },
+  "weather": {
+    "type": "rain",
+    "fogColor": "#c9e6e4",
+    "skyTop": "#3b8c9c",
+    "skyBottom": "#d4ecea",
+    "groundColor": "#5e9e6d",
+    "roadColor": "#b89f7c",
+    "accentTree": "palm",
+    "vehicle": "houseboat"
+  },
+  "obstacles": [
+    { "id": "jetty-hub", "kind": "station", "x": -18, "z": 16, "radius": 4.2, "color": "#8c5c32" },
+    {
+      "id": "spice-warehouse",
+      "kind": "house",
+      "x": 20,
+      "z": -12,
+      "radius": 3.8,
+      "color": "#d4a359"
+    },
+    { "id": "canal-pond", "kind": "planter", "x": 0, "z": -2, "radius": 2.5, "color": "#2d9299" },
+    { "id": "tea-pavilion", "kind": "booth", "x": -19, "z": -14, "radius": 3.0, "color": "#3d7a4c" }
+  ],
+  "stations": [
+    {
+      "id": "map-board",
+      "role": "leader",
+      "label": "Canal Route Board",
+      "actionLabel": "Pin Boat Stop (+8 Fr)",
+      "color": "#eab308",
+      "x": 0,
+      "z": 7,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "spice-shop",
+      "role": "cashier",
+      "label": "Spice Dock Counter",
+      "actionLabel": "Inspect Spice Bill",
+      "color": "#0f766e",
+      "x": -14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 950,
+      "scamChance": 0.45
+    },
+    {
+      "id": "sadya-stall",
+      "role": "foodie",
+      "label": "Banana-Leaf Kitchen",
+      "actionLabel": "Serve Appam (+18 St)",
+      "color": "#ea580c",
+      "x": 14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 550
+    },
+    {
+      "id": "herb-tent",
+      "role": "health-guard",
+      "label": "Ayurveda Rest Tent",
+      "actionLabel": "Revive Team (+28 St)",
+      "color": "#dc2626",
+      "x": 15,
+      "z": 13,
+      "radius": 1.9,
+      "cost": 200
+    },
+    {
+      "id": "boat-haggle",
+      "role": "negotiator",
+      "label": "Houseboat Captain",
+      "actionLabel": "Haggle Charter Fee",
+      "color": "#7c3aed",
+      "x": -14,
+      "z": 12,
+      "radius": 1.9,
+      "cost": 1000
+    },
+    {
+      "id": "deck-cargo",
+      "role": "luggage-manager",
+      "label": "Boat Deck Cargo",
+      "actionLabel": "Keep Bags Dry",
+      "color": "#0284c7",
+      "x": 6,
+      "z": 16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "photo-point",
+      "role": "photographer",
+      "label": "Sunset Palm Bridge",
+      "actionLabel": "Snap Postcard (+12 Fun)",
+      "color": "#db2777",
+      "x": -7,
+      "z": -16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "secret-lagoon",
+      "role": "explorer",
+      "label": "Hidden Lagoon Dock",
+      "actionLabel": "Open Treasure (+₹600)",
+      "color": "#059669",
+      "x": 22,
+      "z": -19,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "weather-post",
+      "role": "navigator",
+      "label": "Monsoon Lighthouse",
+      "actionLabel": "Guide Boat Path",
+      "color": "#4f46e5",
+      "x": -22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "departure-gate",
+      "role": "any",
+      "label": "Alleppey Main Jetty",
+      "actionLabel": "Finish Day & Score",
+      "color": "#2563eb",
+      "x": 0,
+      "z": -24,
+      "radius": 2.4,
+      "cost": 0
+    }
+  ]
+}

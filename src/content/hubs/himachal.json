@@ -1,0 +1,151 @@
+{
+  "id": "himachal",
+  "name": "Himachal Pine Ridge",
+  "biome": "himachal",
+  "baseBudget": 16000,
+  "halfExtent": 36,
+  "spawn": { "x": 0, "z": 16 },
+  "weather": {
+    "type": "snow",
+    "fogColor": "#dde9f5",
+    "skyTop": "#5c92c4",
+    "skyBottom": "#e6f0fa",
+    "groundColor": "#9eb59c",
+    "roadColor": "#a8a29e",
+    "accentTree": "pine",
+    "vehicle": "tempo"
+  },
+  "obstacles": [
+    {
+      "id": "campfire-stone",
+      "kind": "planter",
+      "x": 0,
+      "z": 0,
+      "radius": 2.0,
+      "color": "#94a3b8"
+    },
+    { "id": "tempo-stop", "kind": "station", "x": -18, "z": 16, "radius": 4.0, "color": "#475569" },
+    { "id": "wooden-lodge", "kind": "house", "x": 19, "z": -14, "radius": 4.0, "color": "#7c5138" },
+    {
+      "id": "prayer-shrine",
+      "kind": "tower",
+      "x": -18,
+      "z": -16,
+      "radius": 2.6,
+      "color": "#f1f5f9"
+    }
+  ],
+  "stations": [
+    {
+      "id": "map-board",
+      "role": "leader",
+      "label": "Ridge Trail Map",
+      "actionLabel": "Pin Camp Route (+8 Fr)",
+      "color": "#eab308",
+      "x": 0,
+      "z": 7,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "gear-shop",
+      "role": "cashier",
+      "label": "Snow Gear Counter",
+      "actionLabel": "Inspect Gear Bill",
+      "color": "#0f766e",
+      "x": -14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 900,
+      "scamChance": 0.45
+    },
+    {
+      "id": "maggi-point",
+      "role": "foodie",
+      "label": "Mountain Maggi Hut",
+      "actionLabel": "Serve Hot Maggi (+18 St)",
+      "color": "#ea580c",
+      "x": 14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 350
+    },
+    {
+      "id": "warmth-tent",
+      "role": "health-guard",
+      "label": "Campfire First Aid",
+      "actionLabel": "Warm Team (+28 St)",
+      "color": "#dc2626",
+      "x": 15,
+      "z": 13,
+      "radius": 1.9,
+      "cost": 150
+    },
+    {
+      "id": "cab-haggle",
+      "role": "negotiator",
+      "label": "Tempo Driver Desk",
+      "actionLabel": "Haggle Mountain Fare",
+      "color": "#7c3aed",
+      "x": -14,
+      "z": 12,
+      "radius": 1.9,
+      "cost": 800
+    },
+    {
+      "id": "roof-cargo",
+      "role": "luggage-manager",
+      "label": "Tempo Roof Rack",
+      "actionLabel": "Balance Snow Bags",
+      "color": "#0284c7",
+      "x": 6,
+      "z": 16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "photo-point",
+      "role": "photographer",
+      "label": "Snow Peak View",
+      "actionLabel": "Snap Postcard (+12 Fun)",
+      "color": "#db2777",
+      "x": -7,
+      "z": -16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "secret-cave",
+      "role": "explorer",
+      "label": "Hidden Pine Shortcut",
+      "actionLabel": "Claim Trail Bonus (+₹500)",
+      "color": "#059669",
+      "x": 22,
+      "z": -19,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "pass-beacon",
+      "role": "navigator",
+      "label": "Snow Pass Tower",
+      "actionLabel": "Clear Mist Arrows",
+      "color": "#4f46e5",
+      "x": -22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "departure-gate",
+      "role": "any",
+      "label": "Valley Gate",
+      "actionLabel": "Finish Day & Score",
+      "color": "#2563eb",
+      "x": 0,
+      "z": -24,
+      "radius": 2.4,
+      "cost": 0
+    }
+  ]
+}

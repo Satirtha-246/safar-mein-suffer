@@ -1,0 +1,65 @@
+[
+  {
+    "id": "leader",
+    "name": "Leader",
+    "job": "Map Board & Rally Pins",
+    "color": "#eab308",
+    "tier": "core"
+  },
+  {
+    "id": "cashier",
+    "name": "Cashier",
+    "job": "Inspect Bills & Vetoes",
+    "color": "#0f766e",
+    "tier": "core"
+  },
+  {
+    "id": "foodie",
+    "name": "Foodie",
+    "job": "Cook & Serve Team Snacks",
+    "color": "#ea580c",
+    "tier": "core"
+  },
+  {
+    "id": "health-guard",
+    "name": "Health Guard",
+    "job": "First Aid & Warmth",
+    "color": "#dc2626",
+    "tier": "core"
+  },
+  {
+    "id": "negotiator",
+    "name": "Negotiator",
+    "job": "Haggle Sweet-Spot Bar",
+    "color": "#7c3aed",
+    "tier": "expansion"
+  },
+  {
+    "id": "luggage-manager",
+    "name": "Luggage",
+    "job": "Roof Rack Balance",
+    "color": "#0284c7",
+    "tier": "expansion"
+  },
+  {
+    "id": "photographer",
+    "name": "Photographer",
+    "job": "3D Postcard Snapshots",
+    "color": "#db2777",
+    "tier": "expansion"
+  },
+  {
+    "id": "explorer",
+    "name": "Explorer",
+    "job": "Hidden Crates & Trails",
+    "color": "#059669",
+    "tier": "expansion"
+  },
+  {
+    "id": "navigator",
+    "name": "Navigator",
+    "job": "Fog & Route Beacons",
+    "color": "#4f46e5",
+    "tier": "expansion"
+  }
+]

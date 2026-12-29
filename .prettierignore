@@ -2,5 +2,6 @@ dist/
 node_modules/
 coverage/
 .firebase/
+public/
 package-lock.json
 *.md

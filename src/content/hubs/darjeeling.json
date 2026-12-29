@@ -1,0 +1,166 @@
+{
+  "id": "darjeeling",
+  "name": "Darjeeling Town Square",
+  "biome": "darjeeling",
+  "baseBudget": 12000,
+  "halfExtent": 36,
+  "spawn": { "x": 0, "z": 16 },
+  "weather": {
+    "type": "fog",
+    "fogColor": "#d7ebf2",
+    "skyTop": "#7fb8d9",
+    "skyBottom": "#e6f2f6",
+    "groundColor": "#7fb07d",
+    "roadColor": "#c9c2b2",
+    "accentTree": "pine",
+    "vehicle": "toy-train"
+  },
+  "obstacles": [
+    { "id": "clock-tower", "kind": "tower", "x": 0, "z": 0, "radius": 2.4, "color": "#efe4d2" },
+    {
+      "id": "toy-train-shed",
+      "kind": "station",
+      "x": -18,
+      "z": 18,
+      "radius": 4.2,
+      "color": "#3d6e8f"
+    },
+    {
+      "id": "homestay-building",
+      "kind": "house",
+      "x": 20,
+      "z": -16,
+      "radius": 4.0,
+      "color": "#d97d54"
+    },
+    {
+      "id": "tea-estate-wall",
+      "kind": "booth",
+      "x": -20,
+      "z": -14,
+      "radius": 3.2,
+      "color": "#2f6f4e"
+    },
+    {
+      "id": "fountain-planter",
+      "kind": "planter",
+      "x": 11,
+      "z": 12,
+      "radius": 1.8,
+      "color": "#5d8a66"
+    }
+  ],
+  "stations": [
+    {
+      "id": "map-board",
+      "role": "leader",
+      "label": "Map Board",
+      "actionLabel": "Drop Route Pin (+8 Fr)",
+      "color": "#eab308",
+      "x": 0,
+      "z": 7,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "jacket-shop",
+      "role": "cashier",
+      "label": "Mall Road Stalls",
+      "actionLabel": "Inspect Bill",
+      "color": "#0f766e",
+      "x": -14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 800,
+      "scamChance": 0.45
+    },
+    {
+      "id": "momo-stall",
+      "role": "foodie",
+      "label": "Steaming Momo Stall",
+      "actionLabel": "Serve Momos (+18 St)",
+      "color": "#ea580c",
+      "x": 14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 400
+    },
+    {
+      "id": "med-tent",
+      "role": "health-guard",
+      "label": "First-Aid & Tea Tent",
+      "actionLabel": "Brew Ginger Tea (+28 St)",
+      "color": "#dc2626",
+      "x": 15,
+      "z": 15,
+      "radius": 1.9,
+      "cost": 150
+    },
+    {
+      "id": "taxi-haggle",
+      "role": "negotiator",
+      "label": "Shared Jeep Stand",
+      "actionLabel": "Haggle Jeep Fare",
+      "color": "#7c3aed",
+      "x": -14,
+      "z": 12,
+      "radius": 1.9,
+      "cost": 700
+    },
+    {
+      "id": "jeep-rack",
+      "role": "luggage-manager",
+      "label": "Jeep Roof Rack",
+      "actionLabel": "Strap Suitcases",
+      "color": "#0284c7",
+      "x": 6,
+      "z": 16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "photo-point",
+      "role": "photographer",
+      "label": "Tiger Hill Overlook",
+      "actionLabel": "Snap Postcard (+12 Fun)",
+      "color": "#db2777",
+      "x": -7,
+      "z": -16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "secret-tea",
+      "role": "explorer",
+      "label": "Hidden Tea Gate",
+      "actionLabel": "Claim Bonus (+₹450)",
+      "color": "#059669",
+      "x": 22,
+      "z": -19,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "fog-beacon",
+      "role": "navigator",
+      "label": "Ridge Compass Post",
+      "actionLabel": "Lift Fog Arrows",
+      "color": "#4f46e5",
+      "x": -22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "departure-gate",
+      "role": "any",
+      "label": "Viewpoint Departure Gate",
+      "actionLabel": "End Day & Score",
+      "color": "#2563eb",
+      "x": 0,
+      "z": -24,
+      "radius": 2.5,
+      "cost": 0
+    }
+  ]
+}

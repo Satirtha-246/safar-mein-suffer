@@ -92,6 +92,12 @@ export function toggleMute() {
 export function playSfx(kind) {
   if (kind === 'tap') {
     playTone(520, 0.07, 'sine', 0.05);
+  } else if (kind === 'pin') {
+    playTone(660, 0.09, 'sine', 0.07);
+    setTimeout(() => playTone(880, 0.12, 'sine', 0.07), 60);
+  } else if (kind === 'shutter') {
+    playTone(980, 0.04, 'square', 0.05);
+    setTimeout(() => playTone(420, 0.06, 'sine', 0.04), 45);
   } else if (kind === 'success') {
     playTone(587.33, 0.12, 'triangle', 0.08);
     setTimeout(() => playTone(783.99, 0.16, 'triangle', 0.08), 80);
@@ -101,7 +107,52 @@ export function playSfx(kind) {
     playTone(523.25, 0.12, 'triangle', 0.08);
     setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.08), 90);
     setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.09), 180);
+  } else if (kind === 'jump') {
+    playTone(180, 0.11, 'sine', 0.06);
+  } else if (kind === 'bump') {
+    playTone(95, 0.14, 'sawtooth', 0.07);
+  } else if (kind === 'horn') {
+    playTone(415, 0.24, 'sawtooth', 0.045);
+    playTone(523, 0.24, 'triangle', 0.04);
+  } else if (kind === 'step') {
+    playTone(115 + Math.random() * 25, 0.035, 'triangle', 0.025);
   }
+}
+
+let engineOsc = null;
+let engineGain = null;
+
+/**
+ * Smoothly update continuous procedural vehicle engine hum pitched by speed!
+ * @param {boolean} active
+ * @param {number} speedKmh
+ */
+export function updateEngineSound(active, speedKmh = 0) {
+  if (!active || muted) {
+    if (engineGain && audioCtx) {
+      engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
+    }
+    return;
+  }
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (!engineOsc) {
+    engineOsc = ctx.createOscillator();
+    engineGain = ctx.createGain();
+    engineOsc.type = 'sawtooth';
+    engineOsc.frequency.value = 55;
+    engineGain.gain.value = 0;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 220;
+    engineOsc.connect(filter);
+    filter.connect(engineGain);
+    engineGain.connect(ctx.destination);
+    engineOsc.start();
+  }
+  const freq = 48 + Math.min(130, speedKmh * 1.45);
+  engineOsc.frequency.setTargetAtTime(freq, ctx.currentTime, 0.08);
+  engineGain.gain.setTargetAtTime(0.032, ctx.currentTime, 0.08);
 }
 
 /**

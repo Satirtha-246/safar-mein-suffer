@@ -17,11 +17,28 @@ describe('database.rules.json security audit', () => {
 
   it('guards rooms, chat length, late joins, roles, and secrets', () => {
     const room = rulesDoc.rules.rooms.$code;
+    const player = room.players.$uid;
+
     expect(room['.read']).toContain('auth != null');
     expect(room.settings['.write']).toContain('meta/hostId');
     expect(room.state['.write']).toContain('meta/hostId');
-    expect(room.players.$uid['.write']).toContain("meta/status').val() === 'lobby'");
-    expect(room.players.$uid.roles['.write']).toContain('meta/hostId');
+
+    // Non-host cannot overwrite existing players/$uid node (blocks role tampering!)
+    expect(player['.write']).toContain('!data.exists()');
+    expect(player['.write']).toContain("meta/status').val() === 'lobby'");
+    expect(player['.write']).not.toContain('data.exists() ||');
+
+    // Only host can write OR validate non-empty roles
+    expect(player.roles['.write']).toContain('meta/hostId');
+    expect(player.roles['.validate']).toContain('meta/hostId');
+
+    // Reconnecting/existing players can still update their own allowed fields
+    for (const field of ['name', 'choice', 'connected', 'ready', 'lastSeen', 'pos']) {
+      expect(player[field]['.write'], `${field} should be writable by owner`).toContain(
+        'auth.uid === $uid'
+      );
+    }
+
     expect(room.chat.$msg['.write']).toContain('!data.exists()');
     expect(room.chat.$msg['.validate']).toContain('<= 200');
     expect(room.chat.$msg['.validate']).toContain('>= 1');

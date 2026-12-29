@@ -113,7 +113,7 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
           });
         } else if (phase === 'journey') {
           hostLocking = true;
-          resolveCurrentEvent(state.roomCode, state.room).finally(() => {
+          resolveCurrentEvent(state.roomCode, state.room, serverNow()).finally(() => {
             hostLocking = false;
           });
         }
@@ -256,11 +256,11 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
           onQuickStart: async () => {
             playSfx('tap');
             await updateSettings(roomCode, DEFAULT_SETTINGS);
-            await startDiscussion(roomCode, { ...room, settings: DEFAULT_SETTINGS });
+            await startDiscussion(roomCode, { ...room, settings: DEFAULT_SETTINGS }, serverNow());
           },
           onStartDiscussion: () => {
             playSfx('tap');
-            return startDiscussion(roomCode, room);
+            return startDiscussion(roomCode, room, serverNow());
           },
           onLeave: leaveRoom,
         }),
@@ -312,7 +312,7 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
           isHost,
           onContinue: () => {
             playSfx('tap');
-            return startJourney(roomCode, room);
+            return startJourney(roomCode, room, serverNow());
           },
         }),
       ];
@@ -351,7 +351,7 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
         if (isHost) {
           btn.addEventListener('click', () => {
             playSfx(option.pass ? 'success' : 'warn');
-            resolveRescueChoice(roomCode, room, option);
+            resolveRescueChoice(roomCode, room, option, serverNow());
           });
         }
         list.append(btn);
@@ -403,7 +403,7 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
             playSfx('tap');
             return submitVote(roomCode, roundId, option.id);
           },
-          onContinue: () => resolveCurrentEvent(roomCode, room),
+          onContinue: () => resolveCurrentEvent(roomCode, room, serverNow()),
           isFinalStep: false,
         }),
       ];
@@ -447,7 +447,7 @@ export function createNetController({ onEnterRoom, onLeaveRoom, onChange }) {
         resolveBtn.textContent = 'Lock votes & continue';
         resolveBtn.addEventListener('click', () => {
           playSfx('success');
-          resolveCurrentEvent(roomCode, room);
+          resolveCurrentEvent(roomCode, room, serverNow());
         });
         nodes.push(resolveBtn);
       }

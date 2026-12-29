@@ -23,21 +23,33 @@
         },
         "players": {
           "$uid": {
-            ".write": "auth != null && ((auth.uid === $uid && (data.exists() || root.child('rooms').child($code).child('meta/status').val() === 'lobby')) || root.child('rooms').child($code).child('meta/hostId').val() === auth.uid)",
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta/hostId').val() === auth.uid || (!data.exists() && auth.uid === $uid && root.child('rooms').child($code).child('meta/status').val() === 'lobby'))",
             "name": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
             },
+            "choice": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child(auth.uid).exists()"
+            },
             "roles": {
-              ".write": "auth != null && root.child('rooms').child($code).child('meta/hostId').val() === auth.uid"
+              ".write": "auth != null && root.child('rooms').child($code).child('meta/hostId').val() === auth.uid",
+              ".validate": "!newData.exists() || root.child('rooms').child($code).child('meta/hostId').val() === auth.uid"
             },
             "connected": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
               ".validate": "newData.isBoolean()"
             },
             "ready": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
               ".validate": "newData.isBoolean()"
             },
             "lastSeen": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
               ".validate": "newData.isNumber()"
+            },
+            "pos": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
+              ".validate": "newData.hasChildren(['x', 'z', 'yaw']) && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('yaw').isNumber() && newData.child('x').val() >= -60 && newData.child('x').val() <= 60 && newData.child('z').val() >= -60 && newData.child('z').val() <= 60"
             }
           }
         },

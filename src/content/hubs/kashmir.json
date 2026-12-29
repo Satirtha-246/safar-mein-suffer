@@ -1,0 +1,158 @@
+{
+  "id": "kashmir",
+  "name": "Kashmir Dal Lake",
+  "biome": "kashmir",
+  "baseBudget": 22000,
+  "halfExtent": 36,
+  "spawn": { "x": 0, "z": 16 },
+  "weather": {
+    "type": "snow",
+    "fogColor": "#e2eef8",
+    "skyTop": "#527da8",
+    "skyBottom": "#eaf3fa",
+    "groundColor": "#dce7f0",
+    "roadColor": "#94a3b8",
+    "accentTree": "chinar",
+    "vehicle": "shikara"
+  },
+  "obstacles": [
+    { "id": "dal-dock", "kind": "station", "x": -18, "z": 16, "radius": 4.2, "color": "#5c3d2e" },
+    {
+      "id": "walnut-houseboat",
+      "kind": "house",
+      "x": 20,
+      "z": -12,
+      "radius": 4.0,
+      "color": "#6d4c3d"
+    },
+    {
+      "id": "lake-reflection",
+      "kind": "planter",
+      "x": 0,
+      "z": -2,
+      "radius": 2.6,
+      "color": "#2b6cb0"
+    },
+    {
+      "id": "shawl-pavilion",
+      "kind": "booth",
+      "x": -19,
+      "z": -14,
+      "radius": 3.0,
+      "color": "#9b2c2c"
+    }
+  ],
+  "stations": [
+    {
+      "id": "map-board",
+      "role": "leader",
+      "label": "Dal Ghat Board",
+      "actionLabel": "Pin Shikara Route (+8 Fr)",
+      "color": "#eab308",
+      "x": 0,
+      "z": 7,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "carpet-shop",
+      "role": "cashier",
+      "label": "Shawl & Craft Stall",
+      "actionLabel": "Inspect Craft Bill",
+      "color": "#0f766e",
+      "x": -14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 1200,
+      "scamChance": 0.5
+    },
+    {
+      "id": "kahwa-boat",
+      "role": "foodie",
+      "label": "Floating Kahwa Stall",
+      "actionLabel": "Serve Hot Kahwa (+18 St)",
+      "color": "#ea580c",
+      "x": 14,
+      "z": -4,
+      "radius": 2.0,
+      "cost": 450
+    },
+    {
+      "id": "wool-tent",
+      "role": "health-guard",
+      "label": "Warmth & First Aid",
+      "actionLabel": "Hand Heat Packs (+28 St)",
+      "color": "#dc2626",
+      "x": 15,
+      "z": 13,
+      "radius": 1.9,
+      "cost": 200
+    },
+    {
+      "id": "shikara-haggle",
+      "role": "negotiator",
+      "label": "Shikara Stand",
+      "actionLabel": "Haggle Lake Ride",
+      "color": "#7c3aed",
+      "x": -14,
+      "z": 12,
+      "radius": 1.9,
+      "cost": 950
+    },
+    {
+      "id": "winter-rack",
+      "role": "luggage-manager",
+      "label": "Winter Coat Rack",
+      "actionLabel": "Balance Warm Bags",
+      "color": "#0284c7",
+      "x": 6,
+      "z": 16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "photo-point",
+      "role": "photographer",
+      "label": "Chinar Bridge",
+      "actionLabel": "Snap Postcard (+12 Fun)",
+      "color": "#db2777",
+      "x": -7,
+      "z": -16,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "secret-garden",
+      "role": "explorer",
+      "label": "Hidden Tulip Garden",
+      "actionLabel": "Find Bonus (+₹600)",
+      "color": "#059669",
+      "x": 22,
+      "z": -19,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "snow-sign",
+      "role": "navigator",
+      "label": "Ice Pass Beacon",
+      "actionLabel": "Mark Safe Path",
+      "color": "#4f46e5",
+      "x": -22,
+      "z": -18,
+      "radius": 1.8,
+      "cost": 0
+    },
+    {
+      "id": "departure-gate",
+      "role": "any",
+      "label": "Srinagar Ghat Gate",
+      "actionLabel": "Finish Day & Score",
+      "color": "#2563eb",
+      "x": 0,
+      "z": -24,
+      "radius": 2.4,
+      "cost": 0
+    }
+  ]
+}

@@ -7,7 +7,9 @@
  *   busy?: boolean,
  *   onCreateRoom: (name: string) => void | Promise<void>,
  *   onJoinRoom: (code: string, name: string) => void | Promise<void>,
- *   onPlaySolo: () => void
+ *   onPlaySolo: () => void,
+ *   onExplore3D?: () => void,
+ *   onOpenAlbum?: () => void
  * }} params
  * @returns {HTMLElement}
  */
@@ -19,6 +21,8 @@ export function renderHomeScreen({
   onCreateRoom,
   onJoinRoom,
   onPlaySolo,
+  onExplore3D,
+  onOpenAlbum,
 }) {
   const card = document.createElement('section');
   card.className = 'card home-card';
@@ -100,9 +104,29 @@ export function renderHomeScreen({
   const soloBtn = document.createElement('button');
   soloBtn.type = 'button';
   soloBtn.className = 'btn btn-ghost';
-  soloBtn.textContent = 'Play solo (Darjeeling prototype)';
+  soloBtn.textContent = 'Play solo (v1 cards)';
   soloBtn.addEventListener('click', onPlaySolo);
 
-  card.append(createBtn, divider, joinForm, soloBtn);
+  card.append(createBtn, divider, joinForm);
+
+  if (onExplore3D) {
+    const exploreBtn = document.createElement('button');
+    exploreBtn.type = 'button';
+    exploreBtn.className = 'btn btn-accent-3d';
+    exploreBtn.textContent = 'Play 3D Adventure (6 Biomes · 9 Roles)';
+    exploreBtn.addEventListener('click', onExplore3D);
+    card.append(exploreBtn);
+  }
+
+  if (onOpenAlbum) {
+    const albumBtn = document.createElement('button');
+    albumBtn.type = 'button';
+    albumBtn.className = 'btn btn-secondary';
+    albumBtn.textContent = 'Trip Album (Postcards)';
+    albumBtn.addEventListener('click', onOpenAlbum);
+    card.append(albumBtn);
+  }
+
+  card.append(soloBtn);
   return card;
 }
